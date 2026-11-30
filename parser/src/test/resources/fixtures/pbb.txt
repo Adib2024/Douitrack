@@ -1,0 +1,29 @@
+# PB engage / Public Bank card alerts — best-guess formats
+package: my.com.pbb.engage
+title: PBB Card Alert
+text: PBB: Card payment of RM120.00 at SHELL SETIA ALAM on card ending 5678 was approved.
+expect: expense
+amount: 120.00
+merchant: SHELL SETIA ALAM
+category: Fuel
+source: PB CC
+---
+package: my.com.pbb.engage
+text: PBB: Card ending 5678 used for MYR 54.90 at NETFLIX.COM
+expect: expense
+amount: 54.90
+merchant: NETFLIX.COM
+category: Subs
+source: PB CC
+---
+package: my.com.pbb.engage
+text: PBB: Txn RM35.00 at KLINIK MEDIVIRON SETIA ALAM 30/11 14:05 card 5678.
+expect: expense
+merchant: KLINIK MEDIVIRON SETIA ALAM
+category: Medical & personal care
+---
+package: my.com.pbb.engage
+text: PBB: Reversal of RM35.00 at KLINIK MEDIVIRON SETIA ALAM card 5678.
+expect: expense
+amount: -35.00
+category: Medical & personal care

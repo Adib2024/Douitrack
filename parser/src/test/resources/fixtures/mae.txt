@@ -1,0 +1,82 @@
+# MAE by Maybank2u — best-guess formats, replace with real samples
+package: com.maybank2u.life
+title: MAE
+text: Payment of RM12.50 to OTWC SETIA ALAM via DuitNow QR is successful.
+expect: expense
+amount: 12.50
+merchant: OTWC SETIA ALAM
+category: Food - Meals
+source: MAE QR
+---
+package: com.maybank2u.life
+title: DuitNow QR
+text: You've paid RM8.90 to ZUS COFFEE - SETIA CITY MALL using DuitNow QR.
+expect: expense
+amount: 8.90
+merchant: ZUS COFFEE
+category: Food - Coffee
+source: MAE QR
+---
+package: com.maybank2u.life
+title: Transfer successful
+text: You've successfully transferred RM50.00 to AHMAD BIN ALI via DuitNow.
+expect: expense
+amount: 50.00
+merchant: AHMAD BIN ALI
+category: Unverified - check
+source: MAE Transfer
+---
+package: com.maybank2u.life
+title: Transfer successful
+text: You've successfully transferred RM500.00 to ADIB BIN ABDULLAH via DuitNow.
+expect: expense
+amount: 500.00
+category: Transfer - own
+source: MAE Transfer
+---
+package: com.maybank2u.life
+text: You've successfully transferred RM300.00 to your own account 1234****5678.
+expect: expense
+category: Transfer - own
+---
+package: com.maybank2u.life
+title: Payment successful
+text: Payment of RM1,250.00 to Maybank Credit Card ending 1234 is successful.
+expect: expense
+amount: 1250.00
+category: Transfer - own
+---
+package: com.maybank2u.life
+text: Bill payment of RM89.00 to TNB is successful.
+expect: expense
+amount: 89.00
+merchant: TNB
+category: Bills
+source: MAE
+---
+package: com.maybank2u.life
+text: You've received RM1,000.00 from SYARIKAT ABC SDN BHD.
+expect: skipped
+---
+package: com.maybank2u.life
+text: Anda telah menerima RM20.00. Wang telah diterima daripada SITI.
+expect: skipped
+---
+package: com.maybank2u.life
+text: Your TAC for DuitNow transfer of RM50.00 to AHMAD is 123456. Do not share it.
+expect: sensitive
+---
+package: com.maybank2u.life
+text: Secure2u: Approve RM50.00 transfer. Never share your PIN with anyone.
+expect: sensitive
+---
+package: com.maybank2u.life
+text: Pembayaran RM15.00 kepada RESTORAN NASI KANDAR PELITA berjaya.
+expect: expense
+amount: 15.00
+merchant: RESTORAN NASI KANDAR PELITA
+category: Food - Meals
+---
+package: com.maybank2u.life
+text: Your MAE wallet has been topped up.
+expect: skipped

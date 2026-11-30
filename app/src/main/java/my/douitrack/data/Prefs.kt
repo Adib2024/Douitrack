@@ -1,0 +1,59 @@
+package my.douitrack.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import my.douitrack.parser.Bank
+import my.douitrack.parser.SourceApp
+import my.douitrack.parser.Sources
+
+class Prefs(context: Context) {
+    private val plain: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val secure: SharedPreferences = EncryptedSharedPreferences.create(
+        context,
+        "secure",
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+
+    var token: String
+        get() = secure.getString("ingest_token", "") ?: ""
+        set(v) = secure.edit().putString("ingest_token", v.trim()).apply()
+
+    /** Whitelist: "package|BANK|1" per line. */
+    var sources: List<SourceApp>
+        get() {
+            val s = plain.getString("sources", null) ?: return Sources.DEFAULT
+            return s.lines().mapNotNull { line ->
+                val p = line.split("|")
+                if (p.size < 3) return@mapNotNull null
+                val bank = runCatching { Bank.valueOf(p[1]) }.getOrDefault(Bank.GENERIC)
+                SourceApp(p[0], bank, p[2] == "1")
+            }
+        }
+        set(v) = plain.edit().putString(
+            "sources", v.joinToString("\n") { "${it.packageName}|${it.bank.name}|${if (it.enabled) 1 else 0}" }
+        ).apply()
+
+    var ownNames: List<String>
+        get() = (plain.getString("own_names", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = plain.edit().putString("own_names", v.joinToString(",")).apply()
+
+    var discovery: Boolean
+        get() = plain.getBoolean("discovery", false)
+        set(v) = plain.edit().putBoolean("discovery", v).apply()
+
+    var onboarded: Boolean
+        get() = plain.getBoolean("onboarded", false)
+        set(v) = plain.edit().putBoolean("onboarded", v).apply()
+
+    var cachedSummary: String?
+        get() = plain.getString("summary", null)
+        set(v) = plain.edit().putString("summary", v).apply()
+
+    var lastUploadError: String?
+        get() = plain.getString("last_upload_error", null)
+        set(v) = plain.edit().putString("last_upload_error", v).apply()
+}

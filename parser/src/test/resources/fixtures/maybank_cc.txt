@@ -1,0 +1,41 @@
+# Maybank / Maybank2u credit card alerts — best-guess formats
+package: my.com.maybank2u.m2umobile
+title: Maybank Card Alert
+text: Your Card ending 1234 was charged RM45.90 at STARBUCKS PAVILION KL on 30/11/26.
+expect: expense
+amount: 45.90
+merchant: STARBUCKS PAVILION KL
+category: Food - Coffee
+source: Maybank CC
+---
+package: my.com.maybank2u.m2umobile
+text: Maybank: Txn of RM102.30 at LOTUS'S SETIA ALAM using card ending 1234. Available credit limit RM8,000.00.
+expect: expense
+amount: 102.30
+merchant: LOTUS'S SETIA ALAM
+category: Groceries
+source: Maybank CC
+---
+package: my.com.maybank2u.m2umobile
+text: Refund of RM45.90 from SHOPEE MALAYSIA has been credited to your card ending 1234.
+expect: expense
+amount: -45.90
+merchant: SHOPEE MALAYSIA
+category: Shopping
+source: Maybank CC
+---
+package: my.com.maybank2u.m2umobile
+text: Your card ending 1234 was charged RM110.00 at CLAUDE.AI SUBSCRIPTION on 01/12/26.
+expect: expense
+amount: 110.00
+merchant: CLAUDE.AI SUBSCRIPTION
+category: Subs
+---
+package: my.com.maybank2u.m2umobile
+text: Card ending 1234: RM23.00 at RANDOM TRADING SDN BHD.
+expect: expense
+category: Misc
+---
+package: my.com.maybank2u.m2umobile
+text: Payment received RM1,250.00 for card ending 1234. Thank you.
+expect: skipped

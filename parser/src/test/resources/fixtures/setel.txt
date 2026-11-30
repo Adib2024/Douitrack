@@ -1,0 +1,29 @@
+# Setel — best-guess formats
+package: com.setel.mobile
+title: Fuel purchase successful
+text: Your fuel purchase of RM50.00 at PETRONAS SETIA ALAM 2 is successful.
+expect: expense
+amount: 50.00
+merchant: PETRONAS SETIA ALAM 2
+category: Fuel
+source: Setel
+---
+package: com.setel.mobile
+title: Parking paid
+text: Parking payment of RM3.00 at SETIA CITY MALL successful.
+expect: expense
+amount: 3.00
+merchant: SETIA CITY MALL
+category: Parking
+source: Setel
+---
+package: com.setel.mobile
+title: Setel
+text: You paid RM40.00 for fuel.
+expect: expense
+merchant: Setel
+category: Fuel
+---
+package: com.setel.mobile
+text: Use code SAVE5 for RM5.00 off your next fill-up!
+expect: sensitive

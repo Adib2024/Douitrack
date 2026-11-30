@@ -1,0 +1,165 @@
+package my.douitrack.parser
+
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Turns a bank/payment notification into a [ParseResult]. Pure JVM — no Android deps.
+ *
+ * Order matters:
+ *  1. whitelist  2. secrets (OTP/TAC/PIN...) dropped  3. amount  4. incoming money skipped
+ *  5. merchant  6. own-transfer / card-payment detection  7. category  8. dedupe id
+ */
+class NotificationParser(
+    private val sources: List<SourceApp> = Sources.DEFAULT,
+    private val rules: CategoryRules = CategoryRules.DEFAULT,
+    /** Names that mean "me" — a transfer to one of these is Transfer - own. */
+    private val ownNames: List<String> = emptyList(),
+    private val zone: ZoneId = MY_ZONE,
+) {
+    fun parse(n: Notif): ParseResult {
+        val src = sources.firstOrNull { it.enabled && it.packageName == n.packageName }
+            ?: return ParseResult.NotWhitelisted
+        val raw = listOfNotNull(n.title?.trim(), n.text?.trim())
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .joinToString("\n")
+        if (raw.isBlank()) return ParseResult.Skipped("empty")
+        if (isSensitive(raw)) return ParseResult.Sensitive
+
+        val amount = parseAmount(raw) ?: return ParseResult.Skipped("no amount")
+        val lower = raw.lowercase(Locale.ROOT)
+        val refund = REFUND.containsMatchIn(lower)
+        if (!refund && INCOMING.containsMatchIn(lower)) return ParseResult.Skipped("incoming money")
+        if (amount == 0.0) return ParseResult.Skipped("zero amount")
+
+        val isQr = QR.containsMatchIn(lower)
+        val isTransfer = !isQr && TRANSFER.containsMatchIn(lower)
+        val isCard = CARD.containsMatchIn(lower)
+        val merchant = extractMerchant(raw, refund)
+            ?: if (src.bank == Bank.SETEL) "Setel" else null
+
+        val own = isOwnTransfer(lower, merchant, isTransfer)
+        val category = when {
+            own -> Categories.TRANSFER_OWN
+            else -> rules.match(merchant)
+                ?: when {
+                    src.bank == Bank.SETEL && lower.contains("parking") -> Categories.PARKING
+                    src.bank == Bank.SETEL -> Categories.FUEL
+                    isTransfer -> Categories.UNVERIFIED
+                    else -> Categories.MISC
+                }
+        }
+        val source = when (src.bank) {
+            Bank.MAE -> when {
+                isQr -> "MAE QR"
+                isTransfer || own -> "MAE Transfer"
+                else -> "MAE"
+            }
+            Bank.MAYBANK -> if (isCard) "Maybank CC" else "M2U"
+            Bank.PBB -> if (isCard) "PB CC" else "PB"
+            else -> src.bank.label
+        }
+
+        val signed = if (refund) -amount else amount
+        val time = Instant.ofEpochMilli(n.postedAt).atZone(zone)
+        val id = dedupeId(n.packageName, signed, merchant, time.format(MINUTE))
+        return ParseResult.Expense(
+            Txn(
+                id = id,
+                date = time.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                amount = signed,
+                merchant = merchant,
+                category = category,
+                source = source,
+                raw = raw,
+            )
+        )
+    }
+
+    private fun isOwnTransfer(lower: String, merchant: String?, isTransfer: Boolean): Boolean {
+        if (OWN_ACCOUNT.containsMatchIn(lower)) return true
+        // Paying a credit card from MAE/M2U: the card's own alerts already count the spending.
+        if (CARD_PAYMENT.containsMatchIn(lower)) return true
+        val m = merchant?.lowercase(Locale.ROOT) ?: return false
+        if (CARD_PAYEE.containsMatchIn(m)) return true
+        if (isTransfer && ownNames.any { it.isNotBlank() && m.contains(it.trim().lowercase(Locale.ROOT)) }) return true
+        return false
+    }
+
+    companion object {
+        val MY_ZONE: ZoneId = ZoneId.of("Asia/Kuala_Lumpur")
+        private val MINUTE = DateTimeFormatter.ofPattern("yyyyMMddHHmm")
+
+        /** Anything that looks like a secret. Checked before anything is stored. */
+        private val SENSITIVE = Regex(
+            "\\b(otp|tac|kod|code|pin|password|passcode|kata\\s*laluan)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+        private val AMOUNT = Regex("(?:RM|MYR)\\s?([\\d,]+\\.\\d{2})", RegexOption.IGNORE_CASE)
+
+        private val REFUND = Regex("\\b(refund|refunded|reversal|reversed|dikembalikan|bayaran balik|pemulangan|cashback)\\b")
+        private val INCOMING = Regex(
+            "\\b(received|diterima|menerima|salary|gaji|credited|dikreditkan|incoming|deposited|masuk|sent you)\\b" +
+                "|\\bcredit\\b(?!\\s+(card|limit))"
+        )
+        private val QR = Regex("\\bqr\\b")
+        private val TRANSFER = Regex("\\b(transfer|transferred|duitnow|pindahan|dipindahkan|sent to|send to)\\b")
+        private val CARD = Regex("\\b(card|kad)\\b")
+        private val OWN_ACCOUNT = Regex("\\b(own account|own acc|akaun sendiri|akaun saya)\\b")
+        private val CARD_PAYMENT = Regex(
+            "\\b(credit card|card bill|kad kredit)\\s+(bill\\s+)?(payment|bayaran)\\b|\\bbayaran kad kredit\\b" +
+                "|\\bpayment to\\b[^\\n]*\\b(credit card|kad kredit)\\b"
+        )
+        private val CARD_PAYEE = Regex("(maybank|public bank|pbb|pb|amex|visa|mastercard|ikhwan).*\\b(credit card|card|kad kredit|kad)\\b")
+
+        private const val STOP =
+            "(?=\\s+(?:on|pada|using|with|via|menggunakan|for|ref|reference|is|was|has|have|telah|berjaya|successful)\\b" +
+                "|[,;!\\n]|\\.(?:\\s|$)|\\s+\\d{1,2}[/-]\\d{1,2}|\\s+-\\s|$)"
+        private val PAYEE_LINE = Regex(
+            "^\\s*(?:payee|merchant|recipient|penerima|beneficiary|to|kepada)\\s*[:：]\\s*(.+)$",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
+        )
+        private val AT = Regex("\\b(?:at|di|@)\\s+(.+?)$STOP", RegexOption.IGNORE_CASE)
+        private val TO = Regex("\\b(?:to|kepada)\\s+(.+?)$STOP", RegexOption.IGNORE_CASE)
+        private val FROM = Regex("\\b(?:from|daripada|dari)\\s+(.+?)$STOP", RegexOption.IGNORE_CASE)
+        private val BAD_START = Regex("^(?:(?:your|you|anda|akaun anda|the|a)\\b|\\d)", RegexOption.IGNORE_CASE)
+
+        fun isSensitive(text: String): Boolean = SENSITIVE.containsMatchIn(text)
+
+        fun parseAmount(text: String): Double? =
+            AMOUNT.find(text)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+
+        fun extractMerchant(raw: String, refund: Boolean = false): String? {
+            PAYEE_LINE.find(raw)?.let { clean(it.groupValues[1]) }?.let { return it }
+            val patterns = if (refund) listOf(FROM, AT, TO) else listOf(AT, TO)
+            for (p in patterns) {
+                for (m in p.findAll(raw)) {
+                    val c = clean(m.groupValues[1]) ?: continue
+                    if (BAD_START.containsMatchIn(c)) continue
+                    return c
+                }
+            }
+            return null
+        }
+
+        private fun clean(s: String): String? {
+            val c = s.replace(Regex("\\s+"), " ")
+                .trim()
+                .trim('"', '\'', '.', ':', '-', ' ')
+                .take(80)
+            return c.ifEmpty { null }
+        }
+
+        fun dedupeId(pkg: String, amount: Double, merchant: String?, minute: String): String {
+            val key = listOf(pkg, String.format(Locale.ROOT, "%.2f", amount), merchant?.lowercase(Locale.ROOT).orEmpty(), minute)
+                .joinToString("|")
+            val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
+            return digest.joinToString("") { "%02x".format(it) }.take(32)
+        }
+
+    }
+}

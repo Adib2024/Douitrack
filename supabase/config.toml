@@ -1,0 +1,9 @@
+# Minimal config for `npx supabase functions deploy`.
+project_id = "douitrack"
+
+[functions.ingest-txn]
+verify_jwt = false
+[functions.update-txn]
+verify_jwt = false
+[functions.summary]
+verify_jwt = false
