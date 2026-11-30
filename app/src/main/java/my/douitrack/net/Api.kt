@@ -80,4 +80,6 @@ class Api(private val token: () -> String) {
     }
 
     suspend fun summary(): String = call("GET", "summary")
+
+    suspend fun txns(month: String): String = call("GET", "txns?month=" + URLEncoder.encode(month, "UTF-8"))
 }

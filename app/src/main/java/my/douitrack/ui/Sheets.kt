@@ -1,0 +1,275 @@
+package my.douitrack.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import my.douitrack.Graph
+import my.douitrack.data.LocalTxn
+import my.douitrack.data.RuleEntity
+import my.douitrack.parser.Categories
+import my.douitrack.ui.theme.LocalSemantic
+import my.douitrack.ui.theme.Money
+import my.douitrack.work.UploadWorker
+import java.util.UUID
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryGrid(selected: String, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Categories.ALL.forEach { c ->
+            val v = categoryVisual(c)
+            FilterChip(
+                selected = selected == c, onClick = { onSelect(c) },
+                label = { Text(c) },
+                leadingIcon = { Icon(if (selected == c) Icons.Rounded.Check else v.icon, null, tint = v.color, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
+    }
+}
+
+/** Transaction detail + re-categorise. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var cat by remember { mutableStateOf(t.category) }
+    var always by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var showRaw by remember { mutableStateOf(false) }
+    val line = Categories.BUDGET_LINE[cat]
+
+    fun close() = scope.launch { state.hide(); onDismiss() }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                IconBadge(categoryVisual(cat), size = 56.dp)
+                Spacer(Modifier.height(12.dp))
+                Text(t.title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                Text(rm(t.amount, sign = true), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.8f),
+                    color = if (t.amount < 0) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
+                Text(listOfNotNull(dayLabel(t.date), t.source, t.origin?.takeIf { it != "notif" }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                t.note?.let { Spacer(Modifier.height(6.dp)); Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("Category", style = MaterialTheme.typography.titleSmall)
+            Text(if (line != null) "Counts toward $line" else "Tracked, not counted in budget",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            CategoryGrid(cat) { cat = it }
+            if (t.merchant != null) {
+                Row(Modifier.fillMaxWidth().clickable { always = !always }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = always, onCheckedChange = { always = it })
+                    Column {
+                        Text("Always use for this merchant", style = MaterialTheme.typography.bodyMedium)
+                        Text("Future “${t.merchant}” payments go to $cat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (t.raw != null) {
+                TextButton(onClick = { showRaw = !showRaw }) {
+                    Icon(Icons.AutoMirrored.Rounded.Notes, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (showRaw) "Hide original notification" else "Show original notification")
+                }
+                AnimatedVisibility(showRaw) {
+                    Text(t.raw, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small).padding(12.dp))
+                }
+            }
+            err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        if (!confirmDelete) { confirmDelete = true; return@OutlinedButton }
+                        busy = true
+                        scope.launch {
+                            try { Graph.api.deleteTxn(t.id); Graph.db.txns().delete(t.id); AppModel.changed(); close() }
+                            catch (e: Exception) { err = friendlyError(e) }
+                            busy = false
+                        }
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (confirmDelete) "Confirm" else "Delete")
+                }
+                Button(
+                    enabled = !busy && (cat != t.category || always),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                Graph.api.updateTxn(t.id, category = cat, always = always)
+                                if (always && t.merchant != null) {
+                                    Graph.db.rules().upsert(RuleEntity(t.merchant.lowercase().trim(), cat)); Graph.invalidateParser()
+                                }
+                                AppModel.changed(); close()
+                            } catch (e: Exception) { err = friendlyError(e) }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text(if (busy) "Saving…" else "Save") }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Manual entry, mostly cash. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddSheet(onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var amount by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(Categories.FOOD_MEALS) }
+    var merchant by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var method by remember { mutableStateOf("Cash") }
+    var daysAgo by remember { mutableLongStateOf(0L) }
+    var refund by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val value = amount.toDoubleOrNull()
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
+            Text("Add expense", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(16.dp))
+            // Big centred amount — the one thing that matters.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text("RM", style = Money.Large, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                BasicTextField(
+                    value = amount,
+                    onValueChange = { s ->
+                        val clean = s.replace(',', '.').filter { it.isDigit() || it == '.' }
+                        if (clean.count { it == '.' } <= 1 && (clean.substringAfter('.', "").length <= 2)) amount = clean
+                    },
+                    textStyle = Money.Hero.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Start),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.width(IntrinsicWidth(amount)).focusRequester(focus),
+                    decorationBox = { inner ->
+                        if (amount.isEmpty()) Text("0.00", style = Money.Hero, color = MaterialTheme.colorScheme.outline)
+                        inner()
+                    },
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("Category", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(8.dp))
+            CategoryGrid(category) { category = it }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(merchant, { merchant = it }, label = { Text("Where") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+            Spacer(Modifier.height(12.dp))
+            Text("When", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0L to "Today", 1L to "Yesterday", 2L to "2 days ago").forEach { (d, l) ->
+                    FilterChip(selected = daysAgo == d, onClick = { daysAgo = d }, label = { Text(l) })
+                }
+            }
+            Text("Paid with", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Cash", "Card", "eWallet", "Other").forEach { m ->
+                    FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m) })
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("This is a refund", style = MaterialTheme.typography.bodyLarge)
+                    Text("Money back — reduces spending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = refund, onCheckedChange = { refund = it })
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                enabled = value != null && value > 0,
+                onClick = {
+                    val v = value ?: return@Button
+                    scope.launch {
+                        Graph.db.txns().upsert(
+                            LocalTxn(
+                                id = "manual-" + UUID.randomUUID(), date = today().minusDays(daysAgo).toString(),
+                                amount = if (refund) -v else v, merchant = merchant.trim().ifEmpty { null },
+                                category = category, source = method, note = note.trim().ifEmpty { null }, origin = "manual",
+                            )
+                        )
+                        UploadWorker.enqueue(Graph.app)
+                        state.hide(); onDismiss()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text(if (value != null && value > 0) "Add ${rm(value)}" else "Enter an amount") }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Grow the amount field with its content so "RM" stays snug against the number. */
+private fun IntrinsicWidth(text: String) = (maxOf(text.length, 4) * 24 + 8).dp

@@ -1,64 +1,116 @@
 package my.douitrack.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import my.douitrack.Graph
+import my.douitrack.ui.theme.Brand
+import my.douitrack.ui.theme.LocalSemantic
 
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
     val ctx = LocalContext.current
-    var access by remember { mutableStateOf(hasNotificationAccess(ctx)) }
+    val access = rememberOnResume { hasNotificationAccess(ctx) }
     var hasToken by remember { mutableStateOf(Graph.prefs.token.isNotEmpty()) }
 
-    // Re-check access when coming back from system settings.
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) access = hasNotificationAccess(ctx) }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
+            // Brand header
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp).clip(MaterialTheme.shapes.extraLarge).background(Brand.HeroGradient).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(64.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Text("RM", color = Brand.Teal700, style = MaterialTheme.typography.titleLarge)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("Douitrack", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(6.dp))
+                Text("Every ringgit you spend, tracked automatically from your bank notifications.",
+                    color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            }
+
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Step(1, "Allow notification access", "So Douitrack can read payment alerts from MAE, PB, Setel, TNG and Samsung Wallet.", access) {
+                    if (access) Text("Granted", color = LocalSemantic.current.success, style = MaterialTheme.typography.labelLarge)
+                    else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { openNotificationAccess(ctx) }) { Text("Open settings") }
+                        Text("Greyed out? App info → ⋮ → Allow restricted settings, then try again.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { openAppDetails(ctx) }) { Text("Open app info") }
+                    }
+                }
+                Step(2, "Connect to your database", "Paste the INGEST_TOKEN you saved in Supabase.", hasToken) {
+                    TokenField { hasToken = Graph.prefs.token.isNotEmpty() }
+                }
+                SurfaceCard {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Only whitelisted payment apps are read. Messages with OTP, TAC or PIN are dropped instantly and never stored or sent.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Button(onClick = onDone, enabled = access && hasToken, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Start tracking") }
+                TextButton(onClick = onDone, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Skip for now") }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
     }
+}
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("Welcome to Douitrack", style = MaterialTheme.typography.headlineMedium)
-            Text("Douitrack reads payment notifications from your bank apps (MAE, Maybank, PB engage, Setel) and logs each expense automatically. OTP/TAC/PIN messages are dropped and never stored.")
-
-            Text("1. Allow notification access " + if (access) "✓" else "", style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { openNotificationAccess(ctx) }) { Text(if (access) "Access granted" else "Open settings") }
-
-            Text("2. Enter your ingest token " + if (hasToken) "✓" else "", style = MaterialTheme.typography.titleMedium)
-            Text("The same value you saved as INGEST_TOKEN in Supabase → Edge Functions → Secrets.", style = MaterialTheme.typography.bodySmall)
-            TokenField { hasToken = Graph.prefs.token.isNotEmpty() }
-
-            Button(onClick = onDone, enabled = access && hasToken, modifier = Modifier.fillMaxWidth()) { Text("Start tracking") }
-            TextButton(onClick = onDone) { Text("Skip for now") }
+@Composable
+private fun Step(n: Int, title: String, body: String, done: Boolean, content: @Composable () -> Unit) {
+    SurfaceCard {
+        Row(Modifier.padding(16.dp)) {
+            Box(
+                Modifier.size(32.dp).background(if (done) LocalSemantic.current.success else MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (done) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                else Text("$n", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                content()
+            }
         }
     }
 }

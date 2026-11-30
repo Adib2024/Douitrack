@@ -5,5 +5,7 @@ project_id = "douitrack"
 verify_jwt = false
 [functions.update-txn]
 verify_jwt = false
+[functions.txns]
+verify_jwt = false
 [functions.summary]
 verify_jwt = false

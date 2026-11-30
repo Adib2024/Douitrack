@@ -41,7 +41,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun DebugScreen(modifier: Modifier) {
+fun DebugScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val logs by Graph.db.rawLog().latest().collectAsState(initial = emptyList())
@@ -52,9 +52,9 @@ fun DebugScreen(modifier: Modifier) {
     var testResult by remember { mutableStateOf("") }
     val fmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.ROOT) }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Text("Debug", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
+            SubScreenHeader("Notification log", onBack)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Discovery mode")

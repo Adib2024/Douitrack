@@ -1,232 +1,274 @@
 package my.douitrack.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.douitrack.Graph
-import my.douitrack.data.RuleEntity
 import my.douitrack.parser.Categories
-import org.json.JSONObject
+import my.douitrack.ui.theme.Brand
+import my.douitrack.ui.theme.LocalSemantic
+import my.douitrack.ui.theme.Money
+import java.time.LocalTime
+import java.time.YearMonth
 
-data class Line(val line: String, val spent: Double, val budget: Double)
-data class TxnRow(val id: String, val date: String, val amount: Double, val merchant: String?, val category: String, val source: String?, val note: String?, val origin: String?)
-data class Summary(
-    val month: String, val lines: List<Line>, val totalSpent: Double, val totalBudget: Double,
-    val today: Double, val week: Double, val outOfBudget: Double, val recent: List<TxnRow>,
-)
-
-fun parseSummary(j: JSONObject): Summary {
-    val lines = j.getJSONArray("lines").let { a ->
-        (0 until a.length()).map { a.getJSONObject(it) }.map { Line(it.getString("line"), it.getDouble("spent"), it.getDouble("budget")) }
-    }
-    val recent = j.getJSONArray("recent").let { a ->
-        (0 until a.length()).map { a.getJSONObject(it) }.map {
-            TxnRow(it.getString("id"), it.getString("date"), it.getDouble("amount"),
-                it.optString("merchant").takeIf { s -> s.isNotEmpty() && s != "null" },
-                it.getString("category"),
-                it.optString("source").takeIf { s -> s.isNotEmpty() && s != "null" },
-                it.optString("note").takeIf { s -> s.isNotEmpty() && s != "null" },
-                it.optString("origin"))
-        }
-    }
-    return Summary(j.getString("month"), lines, j.getDouble("totalSpent"), j.getDouble("totalBudget"),
-        j.getDouble("todayTotal"), j.getDouble("weekTotal"), j.getDouble("outOfBudget"), recent)
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(modifier: Modifier) {
+fun HomeScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit) {
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var summary by remember {
-        mutableStateOf(Graph.prefs.cachedSummary?.let { runCatching { parseSummary(JSONObject(it)) }.getOrNull() })
-    }
-    var error by remember { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableIntStateOf(0) }
-    var editing by remember { mutableStateOf<TxnRow?>(null) }
+    val summary by AppModel.summary.collectAsState()
+    val loading by AppModel.loading.collectAsState()
+    val error by AppModel.error.collectAsState()
+    val version by AppModel.version.collectAsState()
     val pending by Graph.db.txns().pendingFlow().collectAsState(initial = emptyList())
 
-    LaunchedEffect(refreshKey, pending.size) {
-        loading = true
-        error = try { summary = parseSummary(Graph.refreshSummary()); null } catch (e: Exception) { e.message ?: "error" }
-        loading = false
-    }
+    LaunchedEffect(version, pending.size) { AppModel.refresh() }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Douitrack", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { refreshKey++ }, enabled = !loading) { Text(if (loading) "Loading…" else "Refresh") }
-            }
-            UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 8.dp))
-            if (!hasNotificationAccess(Graph.app)) {
-                Text("Notification access is OFF — nothing is being tracked. Fix in Settings.",
-                    color = MaterialTheme.colorScheme.error)
-            }
-            error?.let { Text("Offline / error: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            if (pending.isNotEmpty()) {
-                Text("${pending.size} waiting to upload" + (Graph.prefs.lastUploadError?.let { " — $it" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        val s = summary
-        if (s == null) {
-            item { Text("No data yet. Set your token in Settings, then Refresh.") }
-        } else {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row {
-                            Stat("Today", rm(s.today), Modifier.weight(1f))
-                            Stat("This week", rm(s.week), Modifier.weight(1f))
-                            Stat(s.month, "${rm(s.totalSpent)} / ${rm(s.totalBudget)}", Modifier.weight(1.4f))
-                        }
-                        if (s.outOfBudget != 0.0) {
-                            Text("Out of budget (not counted): ${rm(s.outOfBudget)}", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            items(s.lines) { l -> BudgetLine(l) }
-            item {
-                Spacer(Modifier.height(8.dp))
-                Text("Recent", style = MaterialTheme.typography.titleMedium)
-            }
-            items(s.recent, key = { it.id }) { t ->
-                Column(Modifier.fillMaxWidth().clickable { editing = t }.padding(vertical = 6.dp)) {
-                    Row {
-                        Text(t.merchant ?: t.note ?: "(no merchant)", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        Text(rm(t.amount), fontWeight = FontWeight.Medium,
-                            color = if (t.amount < 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    }
-                    Text("${t.date} · ${t.category} · ${t.source ?: t.origin ?: ""}", style = MaterialTheme.typography.bodySmall,
-                        color = if (t.category == Categories.UNVERIFIED || t.category == Categories.MISC) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                HorizontalDivider()
-            }
-            item { Spacer(Modifier.height(24.dp)) }
-        }
-    }
-
-    editing?.let { t ->
-        EditDialog(t, onDismiss = { editing = null }, onSave = { cat, always ->
-            scope.launch {
-                error = try {
-                    Graph.api.updateTxn(t.id, category = cat, always = always)
-                    if (always && t.merchant != null) {
-                        Graph.db.rules().upsert(RuleEntity(t.merchant.lowercase().trim(), cat)); Graph.invalidateParser()
-                    }
-                    null
-                } catch (e: Exception) { e.message }
-                editing = null; refreshKey++
-            }
-        }, onDelete = {
-            scope.launch {
-                error = try { Graph.api.deleteTxn(t.id); Graph.db.txns().delete(t.id); null } catch (e: Exception) { e.message }
-                editing = null; refreshKey++
-            }
-        })
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelSmall)
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun BudgetLine(l: Line) {
-    val frac = if (l.budget > 0) (l.spent / l.budget).toFloat() else 0f
-    Column(Modifier.fillMaxWidth()) {
-        Row {
-            Text(l.line, Modifier.weight(1f))
-            Text("${rm(l.spent)} / ${rm(l.budget)}", style = MaterialTheme.typography.bodySmall)
-        }
-        LinearProgressIndicator(
-            progress = { frac.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            color = when {
-                frac >= 1f -> MaterialTheme.colorScheme.error
-                frac >= 0.8f -> androidx.compose.ui.graphics.Color(0xFFD97706)
-                else -> MaterialTheme.colorScheme.primary
-            },
+    PullToRefreshBox(
+        isRefreshing = loading && summary != null,
+        onRefresh = { scope.launch { AppModel.refresh() } },
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
+    ) {
+        HomeContent(
+            summary = summary, pending = pending.map { it.toRow() }, loading = loading, error = error,
+            access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
+            onOpenTxn = onOpenTxn, onSeeAll = onSeeAll,
+            updateBanner = { UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp)) },
         )
     }
 }
 
+/** Stateless dashboard — everything comes in as parameters (also used by screenshot tests). */
 @Composable
-private fun EditDialog(t: TxnRow, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit, onDelete: () -> Unit) {
-    var cat by remember { mutableStateOf(t.category) }
-    var always by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${t.merchant ?: "Transaction"} · ${rm(t.amount)}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Categories.ALL.forEach { c ->
-                    Row(Modifier.fillMaxWidth().selectable(selected = cat == c, onClick = { cat = c }),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = cat == c, onClick = { cat = c })
-                        Text(c + (Categories.BUDGET_LINE[c]?.let { "  ·  $it" } ?: "  ·  not counted"),
-                            style = MaterialTheme.typography.bodyMedium)
+fun HomeContent(
+    summary: Summary?, pending: List<TxnRow>, loading: Boolean, error: String?, access: Boolean,
+    onEnableAccess: () -> Unit, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit,
+    updateBanner: @Composable () -> Unit = {},
+) {
+    val sem = LocalSemantic.current
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+            item { Greeting() }
+            item { updateBanner() }
+
+            // Alerts — only what needs attention.
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                    if (!access) {
+                        Banner(Icons.Rounded.NotificationsOff, "Tracking is paused — notification access is off.",
+                            MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, "Turn on", onEnableAccess)
+                    }
+                    AnimatedVisibility(error != null) {
+                        Banner(Icons.Rounded.CloudOff, error ?: "", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                    AnimatedVisibility(pending.isNotEmpty()) {
+                        Banner(Icons.Rounded.CloudUpload, "${pending.size} transaction${if (pending.size > 1) "s" else ""} waiting to sync",
+                            MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
                     }
                 }
-                if (t.merchant != null) {
+            }
+
+            val s = summary
+            if (s == null) {
+                item { if (loading) HeroSkeleton() else EmptyState(Icons.Rounded.ReceiptLong, "No data yet", "Connect your token in Settings → Sync, then pull down to refresh.") }
+                return@LazyColumn
+            }
+
+            item { Hero(s) }
+            item { QuickStats(s) }
+
+            // Heads-up for budget lines close to or over the limit.
+            val hot = s.lines.filter { it.fraction >= 0.85 }.sortedByDescending { it.fraction }
+            val unverified = s.recent.count { it.category == Categories.UNVERIFIED || it.category == Categories.MISC }
+            if (hot.isNotEmpty() || unverified > 0) {
+                item {
+                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        hot.forEach { l ->
+                            val over = l.spent > l.budget
+                            Banner(
+                                Icons.Rounded.WarningAmber,
+                                if (over) "${l.line} is over budget by ${rm(-l.left)}" else "${l.line} — ${(l.fraction * 100).toInt()}% used, ${rm(l.left)} left",
+                                if (over) MaterialTheme.colorScheme.error else sem.warning,
+                                if (over) MaterialTheme.colorScheme.errorContainer else sem.warningContainer,
+                            )
+                        }
+                        if (unverified > 0) {
+                            Banner(Icons.Rounded.WarningAmber, "$unverified recent transaction${if (unverified > 1) "s" else ""} need a category",
+                                sem.warning, sem.warningContainer, "Review") { onSeeAll(Categories.UNVERIFIED) }
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("Budgets") }
+            item {
+                SurfaceCard {
+                    s.lines.forEachIndexed { i, l ->
+                        BudgetRow(l)
+                        if (i < s.lines.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+
+            item { SectionHeader("Recent", action = "See all", onAction = { onSeeAll(null) }) }
+            item {
+                SurfaceCard {
+                    val rows = pending + s.recent.filter { r -> pending.none { it.id == r.id } }
+                    if (rows.isEmpty()) {
+                        EmptyState(Icons.Rounded.ReceiptLong, "No transactions yet", "Pay with MAE, your card, Setel or TNG — it shows up here automatically.")
+                    } else rows.take(10).forEachIndexed { i, t ->
+                        TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) }, showDate = true)
+                        if (i < minOf(rows.size, 10) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+}
+
+@Composable
+private fun Greeting() {
+    val h = LocalTime.now(my.douitrack.parser.NotificationParser.MY_ZONE).hour
+    val hello = when (h) { in 5..11 -> "Good morning"; in 12..18 -> "Good afternoon"; else -> "Good evening" }
+    Column(Modifier.padding(top = 20.dp, bottom = 16.dp)) {
+        Text(hello, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(monthLabel(YearMonth.from(today())), style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
+@Composable
+private fun Hero(s: Summary) {
+    val t = today()
+    val daysInMonth = t.lengthOfMonth()
+    val daysLeft = daysInMonth - t.dayOfMonth + 1
+    val pace = t.dayOfMonth.toFloat() / daysInMonth
+    val spentFrac = if (s.totalBudget > 0) s.totalSpent / s.totalBudget else 0.0
+    val over = s.left < 0
+    val status = when {
+        over -> "Over budget"
+        spentFrac > pace + 0.08 -> "Spending fast"
+        else -> "On track"
+    }
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.HeroGradient).padding(22.dp)
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (over) "Over budget this month" else "Left to spend", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = always, onCheckedChange = { always = it })
-                        Text("Always use this category for “${t.merchant}”", style = MaterialTheme.typography.bodySmall)
+                        Icon(Icons.AutoMirrored.Rounded.TrendingUp, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(status, color = Color.White, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onSave(cat, always) }) { Text("Save") } },
-        dismissButton = {
+            Spacer(Modifier.height(6.dp))
+            Text(rm(kotlin.math.abs(s.left)), style = Money.Hero, color = Color.White)
+            Text(
+                if (over) "You've spent ${rm(s.totalSpent)} of ${rm(s.totalBudget)}"
+                else "≈ ${rm(s.left / daysLeft)} a day for the next $daysLeft day${if (daysLeft > 1) "s" else ""}",
+                color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(18.dp))
+            BudgetBar(spentFrac, height = 10.dp, pace = pace, onBrand = true)
+            Spacer(Modifier.height(10.dp))
             Row {
-                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) {
-                    Text(if (confirmDelete) "Really delete?" else "Delete", color = MaterialTheme.colorScheme.error)
-                }
-                Spacer(Modifier.width(4.dp))
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                Text("Spent ${rm(s.totalSpent)}", color = Color.White.copy(alpha = 0.85f), style = Money.Small, modifier = Modifier.weight(1f))
+                Text("Budget ${rmShort(s.totalBudget)}", color = Color.White.copy(alpha = 0.85f), style = Money.Small)
             }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun QuickStats(s: Summary) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("Today", rm(s.today), Modifier.weight(1f))
+        StatTile("This week", rm(s.week), Modifier.weight(1f))
+        StatTile("Not counted", rm(s.outOfBudget), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier) {
+    Column(
+        modifier.clip(MaterialTheme.shapes.large).background(LocalSemantic.current.card).padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = Money.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BudgetRow(l: Line) {
+    val sem = LocalSemantic.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(lineVisual(l.line))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(l.line, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(
+                    if (l.left >= 0) "${rm(l.left)} left" else "${rm(-l.left)} over",
+                    style = Money.Small,
+                    color = when { l.left < 0 -> MaterialTheme.colorScheme.error; l.fraction >= 0.85 -> sem.warning; else -> MaterialTheme.colorScheme.onSurfaceVariant },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            BudgetBar(l.fraction)
+            Spacer(Modifier.height(6.dp))
+            Text("${rm(l.spent)} of ${rmShort(l.budget)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun HeroSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Skeleton(Modifier.fillMaxWidth().height(190.dp), RoundedCornerShape(28.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { Skeleton(Modifier.weight(1f).height(64.dp), RoundedCornerShape(24.dp)) }
+        }
+        Skeleton(Modifier.fillMaxWidth().height(260.dp), RoundedCornerShape(24.dp))
+    }
 }
