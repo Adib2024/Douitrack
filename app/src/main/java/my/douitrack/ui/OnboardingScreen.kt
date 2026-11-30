@@ -55,8 +55,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Modifier.fillMaxWidth().padding(16.dp).clip(MaterialTheme.shapes.extraLarge).background(Brand.HeroGradient).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(64.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Text("RM", color = Brand.Teal700, style = MaterialTheme.typography.titleLarge)
+                Box(Modifier.size(72.dp).background(Color.White, MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
+                    LogoMark(Brand.Teal700, Brand.Teal700.copy(alpha = 0.55f), Brand.Teal400, size = 36.dp)
                 }
                 Spacer(Modifier.height(16.dp))
                 Text("Douitrack", color = Color.White, style = MaterialTheme.typography.headlineMedium)
