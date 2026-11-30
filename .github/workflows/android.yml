@@ -73,5 +73,7 @@ jobs:
           make_latest: "true"
           files: douitrack-v${{ github.run_number }}.apk
           body: |
+            ${{ github.event.head_commit.message }}
+
             Built from ${{ github.sha }}.
             Install: open this page on your phone → tap the .apk → Install (allow "unknown apps" for your browser once).

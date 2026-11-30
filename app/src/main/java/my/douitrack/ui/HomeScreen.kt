@@ -93,6 +93,7 @@ fun HomeScreen(modifier: Modifier) {
                 Text("Douitrack", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { refreshKey++ }, enabled = !loading) { Text(if (loading) "Loading…" else "Refresh") }
             }
+            UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 8.dp))
             if (!hasNotificationAccess(Graph.app)) {
                 Text("Notification access is OFF — nothing is being tracked. Fix in Settings.",
                     color = MaterialTheme.colorScheme.error)

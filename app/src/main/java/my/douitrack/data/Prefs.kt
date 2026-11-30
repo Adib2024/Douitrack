@@ -66,6 +66,10 @@ class Prefs(context: Context) {
         get() = plain.getString("summary", null)
         set(v) = plain.edit().putString("summary", v).apply()
 
+    var lastUpdateCheck: Long
+        get() = plain.getLong("last_update_check", 0L)
+        set(v) = plain.edit().putLong("last_update_check", v).apply()
+
     var lastUploadError: String?
         get() = plain.getString("last_upload_error", null)
         set(v) = plain.edit().putString("last_upload_error", v).apply()

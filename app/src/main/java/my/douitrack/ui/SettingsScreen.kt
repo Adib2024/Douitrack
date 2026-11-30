@@ -125,6 +125,8 @@ fun SettingsScreen(modifier: Modifier) {
         OutlinedButton(onClick = { scope.launch { runCatching { Graph.refreshSummary() } }; UploadWorker.enqueue(ctx) }) {
             Text("Sync rules & upload now")
         }
+        HorizontalDivider()
         Text("Douitrack ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
+        UpdateBanner(auto = false)
     }
 }
