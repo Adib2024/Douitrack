@@ -1,0 +1,18 @@
+# GXBank — REAL format (2026-12-01), names masked
+package: my.com.gxbank.app
+title: Your transfer is successful
+text: Your transaction RM1.00 to MUHAMMAD ADIB BIN X is successful.
+expect: expense
+amount: 1.00
+merchant: MUHAMMAD ADIB BIN X
+category: Transfer - own
+source: GXBank
+---
+package: my.com.gxbank.app
+title: Your transfer is successful
+text: Your transaction RM30.00 to SITI AMINAH BINTI Y is successful.
+expect: expense
+amount: 30.00
+merchant: SITI AMINAH BINTI Y
+category: Unverified - check
+source: GXBank

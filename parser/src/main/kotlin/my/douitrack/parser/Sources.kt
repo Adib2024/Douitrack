@@ -31,8 +31,8 @@ object Sources {
         SourceApp("com.setel.mobile", Bank.SETEL),
         SourceApp("my.com.tngdigital.ewallet", Bank.TNG),
         SourceApp("com.samsung.android.spay", Bank.SAMSUNG_WALLET),
+        SourceApp("my.com.gxbank.app", Bank.GXBANK),
         // Later — disabled until needed:
-        SourceApp("my.com.gxbank.app", Bank.GXBANK, enabled = false),
         SourceApp("com.shopee.my", Bank.SHOPEE, enabled = false),
         SourceApp("com.grabtaxi.passenger", Bank.GRAB, enabled = false),
     )
