@@ -1,0 +1,27 @@
+# Touch 'n Go eWallet + Samsung Wallet — best-guess formats
+package: my.com.tngdigital.ewallet
+title: Payment successful
+text: You have paid RM5.40 to KK MART SETIA ALAM.
+expect: expense
+amount: 5.40
+merchant: KK MART SETIA ALAM
+category: Groceries
+source: Touch 'n Go
+---
+package: my.com.tngdigital.ewallet
+text: Reload of RM50.00 to your eWallet is successful.
+expect: skipped
+---
+package: com.maybank2u.life
+text: Payment of RM50.00 to Touch 'n Go eWallet reload is successful.
+expect: expense
+category: Transfer - own
+---
+package: com.samsung.android.spay
+title: Samsung Wallet
+text: RM18.90 paid at MCDONALD'S SETIA ALAM with Maybank Visa ****1234
+expect: expense
+amount: 18.90
+merchant: MCDONALD'S SETIA ALAM
+category: Food - Meals
+source: Samsung Wallet

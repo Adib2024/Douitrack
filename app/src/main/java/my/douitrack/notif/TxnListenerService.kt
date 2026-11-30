@@ -14,6 +14,7 @@ import my.douitrack.parser.ParseResult
 import my.douitrack.work.UploadWorker
 
 class TxnListenerService : NotificationListenerService() {
+    private companion object { const val WINDOW = 5 * 60_000L }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
@@ -53,12 +54,20 @@ class TxnListenerService : NotificationListenerService() {
             }
             is ParseResult.Expense -> {
                 val t = r.txn
-                val inserted = db.txns().insertIgnore(
+                // One payment can notify twice from different apps (e.g. Samsung Wallet + Maybank card alert,
+                // Setel + card). Same amount from another source within 5 min = same payment; keep the first.
+                val other = db.txns().sameAmountBetween(t.amount, n.postedAt - WINDOW, n.postedAt + WINDOW)
+                    .firstOrNull { it.id != t.id && it.source != t.source }
+                val inserted = other == null && db.txns().insertIgnore(
                     LocalTxn(id = t.id, date = t.date, amount = t.amount, merchant = t.merchant,
-                        category = t.category, source = t.source, raw = t.raw)
+                        category = t.category, source = t.source, raw = t.raw, createdAt = n.postedAt)
                 ) != -1L
-                val desc = "RM%.2f · %s · %s · %s%s".format(t.amount, t.merchant ?: "?", t.category, t.source,
-                    if (inserted) "" else " (duplicate)")
+                val dupNote = when {
+                    other != null -> " (duplicate of ${other.source} ${other.merchant ?: ""})"
+                    !inserted -> " (duplicate)"
+                    else -> ""
+                }
+                val desc = "RM%.2f · %s · %s · %s%s".format(t.amount, t.merchant ?: "?", t.category, t.source, dupNote)
                 db.rawLog().insert(RawLog(postedAt = n.postedAt, pkg = n.packageName, title = n.title, text = n.text, result = desc, txnId = t.id))
                 if (inserted) UploadWorker.enqueue(applicationContext)
             }

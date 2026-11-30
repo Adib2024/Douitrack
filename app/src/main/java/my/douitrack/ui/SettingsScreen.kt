@@ -89,7 +89,7 @@ fun SettingsScreen(modifier: Modifier) {
         HorizontalDivider()
 
         Text("Own names", style = MaterialTheme.typography.titleSmall)
-        Text("Transfers to these names count as “Transfer - own” (not spending). Comma-separated, e.g. ADIB",
+        Text("Payments/transfers to these names count as “Transfer - own” (not spending). Use your full name as banks show it, e.g. MUHAMMAD ADIB AHNAF",
             style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(ownNames, { ownNames = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedButton(onClick = {

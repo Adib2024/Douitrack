@@ -7,6 +7,7 @@ enum class Bank(val label: String) {
     PBB("Public Bank"),
     SETEL("Setel"),
     TNG("Touch 'n Go"),
+    SAMSUNG_WALLET("Samsung Wallet"),
     GXBANK("GXBank"),
     SHOPEE("Shopee"),
     GRAB("Grab"),
@@ -28,8 +29,9 @@ object Sources {
         SourceApp("com.pbb.pbengage", Bank.PBB),
         SourceApp("com.publicbank.pbengage", Bank.PBB),
         SourceApp("com.setel.mobile", Bank.SETEL),
-        // Later — disabled until confirmed:
-        SourceApp("my.com.tngdigital.ewallet", Bank.TNG, enabled = false),
+        SourceApp("my.com.tngdigital.ewallet", Bank.TNG),
+        SourceApp("com.samsung.android.spay", Bank.SAMSUNG_WALLET),
+        // Later — disabled until needed:
         SourceApp("my.com.gxbank.app", Bank.GXBANK, enabled = false),
         SourceApp("com.shopee.my", Bank.SHOPEE, enabled = false),
         SourceApp("com.grabtaxi.passenger", Bank.GRAB, enabled = false),

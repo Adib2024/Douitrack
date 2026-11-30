@@ -3,6 +3,6 @@ package: com.whatsapp
 text: Ali: dah bayar RM20.00 kat mamak tadi
 expect: ignored
 ---
-package: my.com.tngdigital.ewallet
+package: com.shopee.my
 text: You paid RM5.00 to KK MART.
 expect: ignored

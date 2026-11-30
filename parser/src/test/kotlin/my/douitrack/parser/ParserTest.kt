@@ -57,7 +57,7 @@ class ParserTest {
     }
 
     @Test fun disabledSourceIgnored() {
-        val r = parser.parse(Notif("my.com.tngdigital.ewallet", null, "You paid RM5.00 to KK MART", t0))
+        val r = parser.parse(Notif("com.shopee.my", null, "You paid RM5.00 to KK MART", t0))
         assertEquals(ParseResult.NotWhitelisted, r)
     }
 

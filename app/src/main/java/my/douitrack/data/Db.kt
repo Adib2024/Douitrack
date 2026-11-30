@@ -72,6 +72,9 @@ interface TxnDao {
     /** IGNORE = dedupe: same id (package+amount+merchant+minute) is only queued once. */
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertIgnore(t: LocalTxn): Long
     @Upsert suspend fun upsert(t: LocalTxn)
+    /** Same amount from any notification within a time window — for cross-app dedupe. */
+    @Query("SELECT * FROM local_txn WHERE origin = 'notif' AND amount = :amount AND createdAt BETWEEN :from AND :to")
+    suspend fun sameAmountBetween(amount: Double, from: Long, to: Long): List<LocalTxn>
     @Query("SELECT * FROM local_txn WHERE uploaded = 0 ORDER BY createdAt LIMIT :limit")
     suspend fun pending(limit: Int = 200): List<LocalTxn>
     @Query("SELECT COUNT(*) FROM local_txn WHERE uploaded = 0")

@@ -80,3 +80,32 @@ category: Food - Meals
 package: com.maybank2u.life
 text: Your MAE wallet has been topped up.
 expect: skipped
+---
+# REAL sample (2026-12-01), name masked. MAE Scan & Pay to self.
+package: com.maybank2u.life
+title: Maybank2u: Scan & Pay
+text: Successful payment of RM 0.10 to Muhammad Adib Bin X. REF: QR81780300.
+expect: expense
+amount: 0.10
+merchant: Muhammad Adib Bin X
+category: Transfer - own
+source: MAE QR
+---
+# Same format, paying another person
+package: com.maybank2u.life
+title: Maybank2u: Scan & Pay
+text: Successful payment of RM 15.00 to Siti Aminah Binti Y. REF: QR81780301.
+expect: expense
+amount: 15.00
+merchant: Siti Aminah Binti Y
+category: Unverified - check
+source: MAE QR
+---
+# Same format, paying a shop
+package: com.maybank2u.life
+title: Maybank2u: Scan & Pay
+text: Successful payment of RM 7.50 to TEALIVE SETIA ALAM. REF: QR81780302.
+expect: expense
+merchant: TEALIVE SETIA ALAM
+category: Food - Coffee
+source: MAE QR

@@ -41,6 +41,7 @@ object Graph {
         this.app = app
         db = AppDb.build(app)
         prefs = Prefs(app)
+        prefs.migrateSources()
         api = Api { prefs.token }
         scope.launch {
             if (db.rules().count() == 0) {

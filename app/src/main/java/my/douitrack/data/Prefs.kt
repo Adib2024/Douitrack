@@ -37,6 +37,19 @@ class Prefs(context: Context) {
             "sources", v.joinToString("\n") { "${it.packageName}|${it.bank.name}|${if (it.enabled) 1 else 0}" }
         ).apply()
 
+    /** Adds newly introduced default sources to a saved whitelist (keeps user edits). */
+    fun migrateSources() {
+        val v = plain.getInt("sources_v", 1)
+        if (v >= 2) return
+        if (plain.contains("sources")) {
+            val saved = sources
+            val missing = Sources.DEFAULT.filter { d -> saved.none { it.packageName == d.packageName } }
+            // v2: TNG + Samsung Wallet tracked by default
+            sources = saved.map { if (it.bank == Bank.TNG) it.copy(enabled = true) else it } + missing
+        }
+        plain.edit().putInt("sources_v", 2).apply()
+    }
+
     var ownNames: List<String>
         get() = (plain.getString("own_names", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
         set(v) = plain.edit().putString("own_names", v.joinToString(",")).apply()

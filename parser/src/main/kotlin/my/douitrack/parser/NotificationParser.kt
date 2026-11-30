@@ -16,10 +16,12 @@ import java.util.Locale
 class NotificationParser(
     private val sources: List<SourceApp> = Sources.DEFAULT,
     private val rules: CategoryRules = CategoryRules.DEFAULT,
-    /** Names that mean "me" — a transfer to one of these is Transfer - own. */
+    /** Names that mean "me" — any payment/transfer whose payee contains one is Transfer - own. Use your full name. */
     private val ownNames: List<String> = emptyList(),
     private val zone: ZoneId = MY_ZONE,
 ) {
+    private val tngTracked = sources.any { it.bank == Bank.TNG && it.enabled }
+
     fun parse(n: Notif): ParseResult {
         val src = sources.firstOrNull { it.enabled && it.packageName == n.packageName }
             ?: return ParseResult.NotWhitelisted
@@ -35,6 +37,7 @@ class NotificationParser(
         val refund = REFUND.containsMatchIn(lower)
         if (!refund && INCOMING.containsMatchIn(lower)) return ParseResult.Skipped("incoming money")
         if (amount == 0.0) return ParseResult.Skipped("zero amount")
+        if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
 
         val isQr = QR.containsMatchIn(lower)
         val isTransfer = !isQr && TRANSFER.containsMatchIn(lower)
@@ -42,14 +45,16 @@ class NotificationParser(
         val merchant = extractMerchant(raw, refund)
             ?: if (src.bank == Bank.SETEL) "Setel" else null
 
-        val own = isOwnTransfer(lower, merchant, isTransfer)
+        // Reloading TNG from a bank/card is moving my own money when TNG spending is tracked itself.
+        val tngReload = tngTracked && src.bank != Bank.TNG && RELOAD.containsMatchIn(lower) && TNG.containsMatchIn(lower)
+        val own = tngReload || isOwnTransfer(lower, merchant, isTransfer)
         val category = when {
             own -> Categories.TRANSFER_OWN
             else -> rules.match(merchant)
                 ?: when {
                     src.bank == Bank.SETEL && lower.contains("parking") -> Categories.PARKING
                     src.bank == Bank.SETEL -> Categories.FUEL
-                    isTransfer -> Categories.UNVERIFIED
+                    isTransfer || PERSON.containsMatchIn(merchant.orEmpty().lowercase(Locale.ROOT)) -> Categories.UNVERIFIED
                     else -> Categories.MISC
                 }
         }
@@ -80,13 +85,14 @@ class NotificationParser(
         )
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun isOwnTransfer(lower: String, merchant: String?, isTransfer: Boolean): Boolean {
         if (OWN_ACCOUNT.containsMatchIn(lower)) return true
         // Paying a credit card from MAE/M2U: the card's own alerts already count the spending.
         if (CARD_PAYMENT.containsMatchIn(lower)) return true
         val m = merchant?.lowercase(Locale.ROOT) ?: return false
         if (CARD_PAYEE.containsMatchIn(m)) return true
-        if (isTransfer && ownNames.any { it.isNotBlank() && m.contains(it.trim().lowercase(Locale.ROOT)) }) return true
+        if (ownNames.any { it.isNotBlank() && m.contains(it.trim().lowercase(Locale.ROOT)) }) return true
         return false
     }
 
@@ -106,8 +112,12 @@ class NotificationParser(
             "\\b(received|diterima|menerima|salary|gaji|credited|dikreditkan|incoming|deposited|masuk|sent you)\\b" +
                 "|\\bcredit\\b(?!\\s+(card|limit))"
         )
-        private val QR = Regex("\\bqr\\b")
+        private val QR = Regex("\\bqr|scan\\s*(&|and)?\\s*pay")
         private val TRANSFER = Regex("\\b(transfer|transferred|duitnow|pindahan|dipindahkan|sent to|send to)\\b")
+        /** Malaysian personal-name markers: a payment to a person, not a shop. */
+        private val PERSON = Regex("\\b(bin|binti|bt|bte|a/l|a/p)\\b")
+        private val RELOAD = Regex("\\b(reload|reloaded|top\\s*-?\\s*up|topped up|tambah nilai)\\b")
+        private val TNG = Regex("touch\\s*'?\\s*n\\s*'?\\s*go|\\btng\\b|\\btngd\\b")
         private val CARD = Regex("\\b(card|kad)\\b")
         private val OWN_ACCOUNT = Regex("\\b(own account|own acc|akaun sendiri|akaun saya)\\b")
         private val CARD_PAYMENT = Regex(
