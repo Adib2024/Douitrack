@@ -62,6 +62,8 @@ class NotificationParser(
             Bank.MAE -> when {
                 isQr -> "MAE QR"
                 isTransfer || own -> "MAE Transfer"
+                // Maybank card alerts (incl. Samsung Wallet taps) arrive through the MAE app.
+                isCard -> if (lower.contains("debit")) "MAE Debit" else "Maybank CC"
                 else -> "MAE"
             }
             Bank.MAYBANK -> if (isCard) "Maybank CC" else "M2U"
@@ -157,10 +159,12 @@ class NotificationParser(
         }
 
         private fun clean(s: String): String? {
-            val c = s.replace(Regex("\\s+"), " ")
-                .trim()
-                .trim('"', '\'', '.', ':', '-', ' ')
-                .take(80)
+            var c = s.replace(Regex("\\s+"), " ").trim()
+            // Card descriptors: "WATSON'S CS BANGI (M60 SELANGOR MYS" -> drop the unclosed "(..." tail
+            if (c.count { it == '(' } > c.count { it == ')' }) c = c.substringBeforeLast('(')
+            // ...and the trailing country code "MYS"
+            c = c.replace(Regex("\\s+MYS$", RegexOption.IGNORE_CASE), "")
+            c = c.trim().trim('"', '\'', '.', ':', '-', ' ').take(80)
             return c.ifEmpty { null }
         }
 

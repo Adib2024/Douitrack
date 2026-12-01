@@ -109,3 +109,31 @@ expect: expense
 merchant: TEALIVE SETIA ALAM
 category: Food - Coffee
 source: MAE QR
+---
+# REAL (2026-12-01): Maybank card tap via Samsung Wallet, alert comes from MAE. Card number masked.
+package: com.maybank2u.life
+title: Maybank2u: Card Transaction
+text: You've just spent RM 8.00 at OPPA TAKO KAJANG MYS with your MasterCard Ikhwan Platinum ending 1234. View your receipt now.
+expect: expense
+amount: 8.00
+merchant: OPPA TAKO KAJANG
+source: Maybank CC
+---
+# REAL (2026-12-01): apostrophe in merchant must still match "watsons"; strip "(M60 SELANGOR MYS"
+package: com.maybank2u.life
+title: Maybank2u: Card Transaction
+text: You've just spent RM 10.00 at WATSON'S CS BANGI (M60 SELANGOR MYS with your MasterCard Ikhwan Platinum ending 1234. View your receipt now.
+expect: expense
+amount: 10.00
+merchant: WATSON'S CS BANGI
+category: Medical & personal care
+source: Maybank CC
+---
+# Same format with a debit card
+package: com.maybank2u.life
+title: Maybank2u: Card Transaction
+text: You've just spent RM 23.40 at MYDIN BANGI MYS with your MAE Visa Debit ending 1234. View your receipt now.
+expect: expense
+merchant: MYDIN BANGI
+category: Groceries
+source: MAE Debit

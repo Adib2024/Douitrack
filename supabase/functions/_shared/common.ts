@@ -38,13 +38,16 @@ export type Rule = { keyword: string; category: string };
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Lowercase, drop apostrophes ("WATSON'S" == "watsons"), collapse spaces — same as Kotlin. */
+const normalize = (s: string) => s.toLowerCase().replace(/['’`]/g, "").replace(/\s+/g, " ").trim();
+
 /** Same algorithm as the Kotlin CategoryRules: word-boundary match, longest keyword wins. */
 export function categorise(merchant: string | null | undefined, rules: Rule[]): string | null {
   if (!merchant) return null;
-  const m = merchant.toLowerCase();
+  const m = normalize(merchant);
   let best: Rule | null = null;
   for (const r of rules) {
-    const kw = r.keyword.toLowerCase().trim();
+    const kw = normalize(r.keyword);
     if (!kw) continue;
     const re = new RegExp(`(^|[^a-z0-9])${escapeRe(kw)}($|[^a-z0-9])`);
     if (re.test(m) && (!best || kw.length > best.keyword.length)) best = { keyword: kw, category: r.category };
