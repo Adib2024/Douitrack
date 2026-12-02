@@ -48,7 +48,10 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActivityScreen(contentPadding: PaddingValues, initialFilter: String?, onOpenTxn: (TxnRow) -> Unit) {
+fun ActivityScreen(
+    contentPadding: PaddingValues, initialFilter: String?, onOpenTxn: (TxnRow) -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+) {
     var month by remember { mutableStateOf(YearMonth.from(today())) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
@@ -77,7 +80,7 @@ fun ActivityScreen(contentPadding: PaddingValues, initialFilter: String?, onOpen
     val total = shown.filter { it.counted }.sumOf { it.amount }
 
     PullToRefreshBox(isRefreshing = loading && rows != null, onRefresh = { reload++ }, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

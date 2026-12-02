@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -25,6 +26,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +40,7 @@ import my.douitrack.ui.theme.DouitrackTheme
 private enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
     ACTIVITY("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
+    INSIGHTS("Insights", Icons.Rounded.BarChart),
     SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
@@ -58,6 +62,15 @@ class MainActivity : ComponentActivity() {
                 var activityFilter by rememberSaveable { mutableStateOf<String?>(null) }
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
                 var adding by rememberSaveable { mutableStateOf(false) }
+                val homeList = rememberLazyListState()
+                val activityList = rememberLazyListState()
+                // Full "+ Add" at the top of a list; just "+" once scrolled so it stops covering content.
+                val fabExpanded by remember {
+                    derivedStateOf {
+                        val st = if (tab == Tab.ACTIVITY) activityList else homeList
+                        st.firstVisibleItemIndex == 0 && st.firstVisibleItemScrollOffset < 40
+                    }
+                }
 
                 BackHandler(enabled = sub != Sub.NONE || tab != Tab.HOME) {
                     if (sub != Sub.NONE) sub = Sub.NONE else tab = Tab.HOME
@@ -79,11 +92,12 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     floatingActionButton = {
-                        AnimatedVisibility(sub == Sub.NONE && tab != Tab.SETTINGS, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                        AnimatedVisibility(sub == Sub.NONE && (tab == Tab.HOME || tab == Tab.ACTIVITY), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                             ExtendedFloatingActionButton(
                                 onClick = { adding = true },
                                 icon = { Icon(Icons.Rounded.Add, null) },
                                 text = { Text("Add") },
+                                expanded = fabExpanded,
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             )
@@ -95,8 +109,10 @@ class MainActivity : ComponentActivity() {
                             Sub.SOURCES -> SourcesScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.NONE -> when (t) {
-                                Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY })
-                                Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it })
+                                Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
+                                    onOpenInsights = { tab = Tab.INSIGHTS }, listState = homeList)
+                                Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
+                                Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it })
                                 Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG })
                             }
                         }

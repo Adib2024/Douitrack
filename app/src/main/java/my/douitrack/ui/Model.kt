@@ -24,8 +24,12 @@ data class TxnRow(
     val source: String?, val note: String?, val origin: String?, val raw: String? = null, val pending: Boolean = false,
 ) {
     val title get() = merchant ?: note ?: category
-    val counted get() = Categories.BUDGET_LINE[category] != null
+    val counted get() = countsTowardBudget(category)
 }
+
+/** Same rule as the server: known out-of-budget categories don't count; unknown ones fall into Lain-lain. */
+fun countsTowardBudget(category: String): Boolean =
+    !Categories.BUDGET_LINE.containsKey(category) || Categories.BUDGET_LINE[category] != null
 
 data class Summary(
     val month: String, val lines: List<Line>, val totalSpent: Double, val totalBudget: Double,

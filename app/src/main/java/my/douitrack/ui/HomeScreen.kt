@@ -2,6 +2,7 @@ package my.douitrack.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,10 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit) {
+fun HomeScreen(
+    contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit,
+    onOpenInsights: () -> Unit = {}, listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val summary by AppModel.summary.collectAsState()
@@ -72,7 +76,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onSee
         HomeContent(
             summary = summary, pending = pending.map { it.toRow() }, loading = loading, error = error,
             access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
-            onOpenTxn = onOpenTxn, onSeeAll = onSeeAll,
+            onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState,
             updateBanner = { UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp)) },
         )
     }
@@ -84,9 +88,11 @@ fun HomeContent(
     summary: Summary?, pending: List<TxnRow>, loading: Boolean, error: String?, access: Boolean,
     onEnableAccess: () -> Unit, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit,
     updateBanner: @Composable () -> Unit = {},
+    onOpenInsights: () -> Unit = {},
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     val sem = LocalSemantic.current
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
             item { Greeting() }
             item { updateBanner() }
 
@@ -114,7 +120,7 @@ fun HomeContent(
             }
 
             item { Hero(s) }
-            item { QuickStats(s) }
+            item { QuickStats(s, onOpenInsights) }
 
             // Heads-up for budget lines close to or over the limit.
             val hot = s.lines.filter { it.fraction >= 0.85 }.sortedByDescending { it.fraction }
@@ -220,18 +226,20 @@ private fun Hero(s: Summary) {
 }
 
 @Composable
-private fun QuickStats(s: Summary) {
+private fun QuickStats(s: Summary, onOpenInsights: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("Today", rm(s.today), Modifier.weight(1f))
-        StatTile("This week", rm(s.week), Modifier.weight(1f))
+        StatTile("Today", rm(s.today), Modifier.weight(1f), onOpenInsights)
+        StatTile("This week", rm(s.week), Modifier.weight(1f), onOpenInsights)
         StatTile("Not counted", rm(s.outOfBudget), Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier) {
+private fun StatTile(label: String, value: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
     Column(
-        modifier.clip(MaterialTheme.shapes.large).background(LocalSemantic.current.card).padding(horizontal = 14.dp, vertical = 12.dp)
+        modifier.clip(MaterialTheme.shapes.large).background(LocalSemantic.current.card)
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
