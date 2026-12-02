@@ -137,3 +137,21 @@ expect: expense
 merchant: MYDIN BANGI
 category: Groceries
 source: MAE Debit
+---
+# REAL (2026-12-01): MAE Tabung spare-change booster = savings, not spending
+package: com.maybank2u.life
+title: Tabung: Booster
+text: Good work! You've boosted your Emergency Tabung goal with an added amount of RM 0.90 using the Spare Change Booster. REF: 2026120100QR00000000
+expect: expense
+amount: 0.90
+merchant: MAE Tabung
+category: Transfer - own
+source: MAE
+---
+# REAL (2026-12-01): paying the Maybank credit card bill from MAE = not spending
+package: com.maybank2u.life
+title: Maybank2u: Payments
+text: Successful payment of RM 21.40 to Maybank Master Card. REF:000000000M
+expect: expense
+amount: 21.40
+category: Transfer - own

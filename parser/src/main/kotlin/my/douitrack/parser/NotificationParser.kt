@@ -42,12 +42,15 @@ class NotificationParser(
         val isQr = QR.containsMatchIn(lower)
         val isTransfer = !isQr && TRANSFER.containsMatchIn(lower)
         val isCard = CARD.containsMatchIn(lower)
-        val merchant = extractMerchant(raw, refund)
-            ?: if (src.bank == Bank.SETEL) "Setel" else null
+        val savings = SAVINGS.containsMatchIn(lower)
+        val merchant = when {
+            savings && src.bank == Bank.MAE -> "MAE Tabung"
+            else -> extractMerchant(raw, refund) ?: if (src.bank == Bank.SETEL) "Setel" else null
+        }
 
         // Reloading TNG from a bank/card is moving my own money when TNG spending is tracked itself.
         val tngReload = tngTracked && src.bank != Bank.TNG && RELOAD.containsMatchIn(lower) && TNG.containsMatchIn(lower)
-        val own = tngReload || isOwnTransfer(lower, merchant, isTransfer)
+        val own = savings || tngReload || isOwnTransfer(lower, merchant, isTransfer)
         val category = when {
             own -> Categories.TRANSFER_OWN
             else -> rules.match(merchant)
@@ -60,6 +63,7 @@ class NotificationParser(
         }
         val source = when (src.bank) {
             Bank.MAE -> when {
+                savings -> "MAE"
                 isQr -> "MAE QR"
                 isTransfer || own -> "MAE Transfer"
                 // Maybank card alerts (incl. Samsung Wallet taps) arrive through the MAE app.
@@ -118,6 +122,8 @@ class NotificationParser(
         private val TRANSFER = Regex("\\b(transfer|transferred|duitnow|pindahan|dipindahkan|sent to|send to)\\b")
         /** Malaysian personal-name markers: a payment to a person, not a shop. */
         private val PERSON = Regex("\\b(bin|binti|bt|bte|a/l|a/p)\\b")
+        /** Moving money into my own savings pot (MAE Tabung, spare-change booster). */
+        private val SAVINGS = Regex("\\b(tabung|booster|boosted|savings goal|simpanan)\\b")
         private val RELOAD = Regex("\\b(reload|reloaded|top\\s*-?\\s*up|topped up|tambah nilai)\\b")
         private val TNG = Regex("touch\\s*'?\\s*n\\s*'?\\s*go|\\btng\\b|\\btngd\\b")
         private val CARD = Regex("\\b(card|kad)\\b")

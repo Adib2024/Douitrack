@@ -132,7 +132,7 @@ fun HomeContent(
                             )
                         }
                         if (unverified > 0) {
-                            Banner(Icons.Rounded.WarningAmber, "$unverified recent transaction${if (unverified > 1) "s" else ""} need a category",
+                            Banner(Icons.Rounded.WarningAmber, if (unverified > 1) "$unverified recent transactions need a category" else "1 recent transaction needs a category",
                                 sem.warning, sem.warningContainer, "Review") { onSeeAll(Categories.UNVERIFIED) }
                         }
                     }
