@@ -66,6 +66,20 @@ class Prefs(context: Context) {
         get() = plain.getString("summary", null)
         set(v) = plain.edit().putString("summary", v).apply()
 
+    /** Nudge after Samsung Wallet payments that MAE doesn't notify about. */
+    var walletReminder: Boolean
+        get() = plain.getBoolean("wallet_reminder", true)
+        set(v) = plain.edit().putBoolean("wallet_reminder", v).apply()
+
+    /** 9 pm daily check-in. */
+    var eveningReminder: Boolean
+        get() = plain.getBoolean("evening_reminder", true)
+        set(v) = plain.edit().putBoolean("evening_reminder", v).apply()
+
+    var askedNotifPermission: Boolean
+        get() = plain.getBoolean("asked_notif_perm", false)
+        set(v) = plain.edit().putBoolean("asked_notif_perm", v).apply()
+
     var lastUpdateCheck: Long
         get() = plain.getLong("last_update_check", 0L)
         set(v) = plain.edit().putLong("last_update_check", v).apply()

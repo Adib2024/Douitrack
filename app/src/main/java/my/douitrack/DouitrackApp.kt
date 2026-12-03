@@ -23,6 +23,8 @@ class DouitrackApp : Application() {
         Graph.init(this)
         UploadWorker.schedulePeriodic(this)
         UploadWorker.enqueue(this)
+        my.douitrack.notif.Reminders.ensureChannel(this)
+        my.douitrack.work.EveningWorker.schedule(this)
     }
 }
 

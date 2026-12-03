@@ -1,6 +1,13 @@
 package my.douitrack.ui
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import my.douitrack.notif.Reminders
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -47,8 +54,24 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 private enum class Sub { NONE, SOURCES, LOG }
 
 class MainActivity : ComponentActivity() {
+    /** Set when a reminder notification is tapped: open Add with this "Paid with". */
+    private val openAdd = mutableStateOf<String?>(null)
+
+    private fun handle(intent: Intent?) {
+        if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "add") {
+            openAdd.value = intent.getStringExtra(Reminders.EXTRA_METHOD) ?: "Cash"
+            intent.removeExtra(Reminders.EXTRA_OPEN)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handle(intent)
         enableEdgeToEdge()
         setContent {
             DouitrackTheme {
@@ -62,6 +85,20 @@ class MainActivity : ComponentActivity() {
                 var activityFilter by rememberSaveable { mutableStateOf<String?>(null) }
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
                 var adding by rememberSaveable { mutableStateOf(false) }
+                var addMethod by rememberSaveable { mutableStateOf("Cash") }
+                val pendingAdd = openAdd.value
+                LaunchedEffect(pendingAdd) {
+                    if (pendingAdd != null) { addMethod = pendingAdd; adding = true; openAdd.value = null }
+                }
+                // Ask once for notification permission (Android 13+) so reminders can show.
+                val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                LaunchedEffect(Unit) {
+                    if (Build.VERSION.SDK_INT >= 33 && !Graph.prefs.askedNotifPermission &&
+                        (Graph.prefs.walletReminder || Graph.prefs.eveningReminder)) {
+                        Graph.prefs.askedNotifPermission = true
+                        permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
                 val homeList = rememberLazyListState()
                 val activityList = rememberLazyListState()
                 // Full "+ Add" at the top of a list; just "+" once scrolled so it stops covering content.
@@ -94,7 +131,7 @@ class MainActivity : ComponentActivity() {
                     floatingActionButton = {
                         AnimatedVisibility(sub == Sub.NONE && (tab == Tab.HOME || tab == Tab.ACTIVITY), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                             ExtendedFloatingActionButton(
-                                onClick = { adding = true },
+                                onClick = { addMethod = "Cash"; adding = true },
                                 icon = { Icon(Icons.Rounded.Add, null) },
                                 text = { Text("Add") },
                                 expanded = fabExpanded,
@@ -120,7 +157,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 openTxn?.let { TxnSheet(it, onDismiss = { openTxn = null }) }
-                if (adding) AddSheet(onDismiss = { adding = false })
+                if (adding) AddSheet(onDismiss = { adding = false }, initialMethod = addMethod)
             }
         }
     }

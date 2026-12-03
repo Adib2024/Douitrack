@@ -1,0 +1,77 @@
+package my.douitrack.notif
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import my.douitrack.R
+import my.douitrack.ui.MainActivity
+
+/** Douitrack's own notifications: Samsung Wallet nudge + evening check-in. */
+object Reminders {
+    private const val CHANNEL = "reminders"
+    const val EXTRA_OPEN = "open"            // "add"
+    const val EXTRA_METHOD = "method"        // preselected "Paid with"
+    private const val ID_WALLET = 1001
+    private const val ID_EVENING = 1002
+
+    fun ensureChannel(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = "Nudges to add payments Douitrack can't see (Samsung Wallet QR, cash)"
+                    }
+                )
+            }
+        }
+    }
+
+    fun canPost(ctx: Context): Boolean =
+        (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+
+    private fun addIntent(ctx: Context, method: String, requestCode: Int): PendingIntent =
+        PendingIntent.getActivity(
+            ctx, requestCode,
+            Intent(ctx, MainActivity::class.java)
+                .putExtra(EXTRA_OPEN, "add").putExtra(EXTRA_METHOD, method)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    @android.annotation.SuppressLint("MissingPermission") // checked by canPost()
+    private fun post(ctx: Context, id: Int, title: String, text: String, method: String) {
+        if (!canPost(ctx)) return
+        ensureChannel(ctx)
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_douitrack)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(addIntent(ctx, method, id))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(id, n)
+    }
+
+    fun walletNudge(ctx: Context) = post(
+        ctx, ID_WALLET, "Paid with Samsung Wallet?",
+        "MAE doesn't notify for Samsung Wallet QR payments. Tap to add the amount.", "QR",
+    )
+
+    fun evening(ctx: Context, tracked: String, count: Int) = post(
+        ctx, ID_EVENING, "Today: $tracked tracked",
+        "$count payment${if (count == 1) "" else "s"} recorded. Paid anything by Samsung Wallet QR or cash? Tap to add.", "QR",
+    )
+}

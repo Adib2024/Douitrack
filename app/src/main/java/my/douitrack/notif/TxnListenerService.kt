@@ -12,9 +12,16 @@ import my.douitrack.parser.NotificationParser
 import my.douitrack.parser.Notif
 import my.douitrack.parser.ParseResult
 import my.douitrack.work.UploadWorker
+import my.douitrack.work.WalletCheckWorker
 
 class TxnListenerService : NotificationListenerService() {
-    private companion object { const val WINDOW = 5 * 60_000L }
+    private companion object {
+        const val WINDOW = 5 * 60_000L
+        val WALLET_HINT = Regex("pa(y|id|yment)|transaction|points?|\\bqr\\b|bayar|berjaya|success", RegexOption.IGNORE_CASE)
+    }
+
+    private fun isSamsungWallet(pkg: String) =
+        Graph.prefs.sources.any { it.packageName == pkg && it.bank == my.douitrack.parser.Bank.SAMSUNG_WALLET }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
@@ -33,7 +40,13 @@ class TxnListenerService : NotificationListenerService() {
 
     private suspend fun handle(n: Notif) {
         val db = Graph.db
-        when (val r = Graph.parser().parse(n)) {
+        val r = Graph.parser().parse(n)
+        // Samsung Wallet QR payments get no MAE notification. If Samsung Wallet itself posts
+        // something payment-like that we couldn't turn into a txn, check back in 2 minutes.
+        if (r !is ParseResult.Expense && r != ParseResult.NotWhitelisted && isSamsungWallet(n.packageName) &&
+            WALLET_HINT.containsMatchIn(listOfNotNull(n.title, n.text).joinToString(" "))
+        ) WalletCheckWorker.schedule(applicationContext, n.postedAt)
+        when (r) {
             ParseResult.NotWhitelisted -> {
                 // Discovery mode: remember the package name only — never the text.
                 if (Graph.prefs.discovery) {

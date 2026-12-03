@@ -19,6 +19,9 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
@@ -134,6 +137,26 @@ fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onO
                 tint = if (Graph.prefs.ownNames.isEmpty()) sem.warning else MaterialTheme.colorScheme.primary) { namesDialog = true }
             Divider()
             SettingsRow(Icons.Rounded.BatteryChargingFull, "Battery", "Set to “Unrestricted” so Samsung doesn't stop tracking") { openAppDetails(ctx) }
+        }
+
+        SectionHeader("Reminders")
+        SurfaceCard {
+            var wallet by remember { mutableStateOf(Graph.prefs.walletReminder) }
+            var evening by remember { mutableStateOf(Graph.prefs.eveningReminder) }
+            SettingsRow(Icons.Rounded.QrCode2, "Samsung Wallet nudge", "After a Samsung Wallet QR payment MAE doesn't report, remind me to add it",
+                trailing = { Switch(checked = wallet, onCheckedChange = { wallet = it; Graph.prefs.walletReminder = it }) }) {
+                wallet = !wallet; Graph.prefs.walletReminder = wallet
+            }
+            Divider()
+            SettingsRow(Icons.Rounded.NightsStay, "Evening check-in", "9 pm: today's total and a quick way to add anything missed",
+                trailing = { Switch(checked = evening, onCheckedChange = { evening = it; Graph.prefs.eveningReminder = it }) }) {
+                evening = !evening; Graph.prefs.eveningReminder = evening
+            }
+            if (!my.douitrack.notif.Reminders.canPost(ctx)) {
+                Divider()
+                SettingsRow(Icons.Rounded.NotificationsOff, "Notifications are off for Douitrack", "Reminders can't show until you allow them",
+                    tint = MaterialTheme.colorScheme.error) { openAppDetails(ctx) }
+            }
         }
 
         SectionHeader("Sync")

@@ -181,14 +181,14 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
 /** Manual entry, mostly cash. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(onDismiss: () -> Unit) {
+fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash") {
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(Categories.FOOD_MEALS) }
     var merchant by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var method by remember { mutableStateOf("Cash") }
+    var method by remember { mutableStateOf(initialMethod) }
     var daysAgo by remember { mutableLongStateOf(0L) }
     var refund by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
@@ -237,7 +237,7 @@ fun AddSheet(onDismiss: () -> Unit) {
             }
             Text("Paid with", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Cash", "Card", "eWallet", "Other").forEach { m ->
+                listOf("QR", "Card", "Cash", "Other").forEach { m ->
                     FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m) })
                 }
             }
@@ -258,7 +258,8 @@ fun AddSheet(onDismiss: () -> Unit) {
                             LocalTxn(
                                 id = "manual-" + UUID.randomUUID(), date = today().minusDays(daysAgo).toString(),
                                 amount = if (refund) -v else v, merchant = merchant.trim().ifEmpty { null },
-                                category = category, source = method, note = note.trim().ifEmpty { null }, origin = "manual",
+                                category = category, source = if (method == "QR") "MAE QR" else method,
+                                note = note.trim().ifEmpty { null }, origin = "manual",
                             )
                         )
                         UploadWorker.enqueue(Graph.app)
