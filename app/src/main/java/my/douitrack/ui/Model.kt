@@ -22,7 +22,11 @@ data class Line(val line: String, val spent: Double, val budget: Double) {
 data class TxnRow(
     val id: String, val date: String, val amount: Double, val merchant: String?, val category: String,
     val source: String?, val note: String?, val origin: String?, val raw: String? = null, val pending: Boolean = false,
+    val currency: String? = null, val foreignAmount: Double? = null,
 ) {
+    /** "USD 21.60" for foreign card spend, else null. */
+    val original: String? get() = if (currency != null && currency != "MYR" && foreignAmount != null)
+        String.format(Locale.US, "%s %,.2f", currency, kotlin.math.abs(foreignAmount)) else null
     val title get() = merchant ?: note ?: category
     val counted get() = countsTowardBudget(category)
 }
@@ -44,9 +48,11 @@ fun txnFromJson(o: JSONObject) = TxnRow(
     id = o.getString("id"), date = o.getString("date"), amount = o.getDouble("amount"),
     merchant = o.str("merchant"), category = o.getString("category"), source = o.str("source"),
     note = o.str("note"), origin = o.str("origin"), raw = o.str("raw"),
+    currency = o.str("currency"), foreignAmount = if (o.has("foreign_amount") && !o.isNull("foreign_amount")) o.getDouble("foreign_amount") else null,
 )
 
-fun LocalTxn.toRow() = TxnRow(id, date, amount, merchant, category, source, note, origin, raw, pending = true)
+fun LocalTxn.toRow() = TxnRow(id, date, amount, merchant, category, source, note, origin, raw, pending = true,
+    currency = currency, foreignAmount = foreignAmount)
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 

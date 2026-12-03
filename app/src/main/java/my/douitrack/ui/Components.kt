@@ -123,6 +123,7 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
         Column(Modifier.weight(1f)) {
             Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val meta = buildList {
+                t.original?.let { add(it) }
                 add(t.category)
                 t.source?.let { add(it) }
                 if (showDate) add(dayLabel(t.date))

@@ -61,6 +61,19 @@ class ParserTest {
         assertEquals(ParseResult.NotWhitelisted, r)
     }
 
+    @Test fun foreignCurrencyKeepsOriginal() {
+        val r = mae("Maybank2u: Card Transaction You've just spent USD 21.60 at NETFLIX.COM with your card ending 1234.") as ParseResult.Expense
+        assertEquals("USD", r.txn.currency)
+        assertEquals(21.60, r.txn.foreignAmount!!, 0.001)
+        assertEquals(Math.round(21.60 * NotificationParser.APPROX_MYR_PER_UNIT.getValue("USD") * 100) / 100.0, r.txn.amount, 0.001)
+    }
+
+    @Test fun rmStillWinsOverForeign() {
+        val m = NotificationParser.parseMoney("RM 92.10 (USD 21.60) at X")!!
+        assertEquals("MYR", m.currency)
+        assertEquals(92.10, m.value, 0.001)
+    }
+
     @Test fun terimaKasihIsNotIncoming() {
         val r = mae("Pembayaran RM10.00 kepada KEDAI MAKAN ALI berjaya. Terima kasih.")
         assertTrue(r.toString(), r is ParseResult.Expense)

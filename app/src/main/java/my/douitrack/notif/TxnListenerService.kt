@@ -60,7 +60,8 @@ class TxnListenerService : NotificationListenerService() {
                     .firstOrNull { it.id != t.id && it.source != t.source }
                 val inserted = other == null && db.txns().insertIgnore(
                     LocalTxn(id = t.id, date = t.date, amount = t.amount, merchant = t.merchant,
-                        category = t.category, source = t.source, raw = t.raw, createdAt = n.postedAt)
+                        category = t.category, source = t.source, raw = t.raw, createdAt = n.postedAt,
+                        currency = t.currency.takeIf { it != "MYR" }, foreignAmount = t.foreignAmount)
                 ) != -1L
                 val dupNote = when {
                     other != null -> " (duplicate of ${other.source} ${other.merchant ?: ""})"

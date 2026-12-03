@@ -32,7 +32,8 @@ class NotificationParser(
         if (raw.isBlank()) return ParseResult.Skipped("empty")
         if (isSensitive(raw)) return ParseResult.Sensitive
 
-        val amount = parseAmount(raw) ?: return ParseResult.Skipped("no amount")
+        val money = parseMoney(raw) ?: return ParseResult.Skipped("no amount")
+        val amount = money.myr ?: return ParseResult.Skipped("unsupported currency ${money.currency}")
         val lower = raw.lowercase(Locale.ROOT)
         val refund = REFUND.containsMatchIn(lower)
         if (!refund && INCOMING.containsMatchIn(lower)) return ParseResult.Skipped("incoming money")
@@ -87,6 +88,8 @@ class NotificationParser(
                 category = category,
                 source = source,
                 raw = raw,
+                currency = money.currency,
+                foreignAmount = if (money.currency == "MYR") null else (if (refund) -money.value else money.value),
             )
         )
     }
@@ -112,6 +115,30 @@ class NotificationParser(
             RegexOption.IGNORE_CASE,
         )
         private val AMOUNT = Regex("(?:RM|MYR)\\s?([\\d,]+\\.\\d{2})", RegexOption.IGNORE_CASE)
+        /** Foreign card spend, e.g. "USD 21.60", "SGD12.50", "JPY 1,200". */
+        private val FOREIGN = Regex("\\b(USD|SGD|EUR|GBP|AUD|JPY|THB|CNY|HKD|IDR)\\s?([\\d,]+(?:\\.\\d{1,2})?)\\b")
+
+        /**
+         * Approximate MYR per unit, used only until the server converts with that day's
+         * ECB rate. Keeps the local queue/display close to right while offline.
+         */
+        val APPROX_MYR_PER_UNIT = mapOf(
+            "USD" to 4.30, "SGD" to 3.30, "EUR" to 4.80, "GBP" to 5.60, "AUD" to 2.80,
+            "JPY" to 0.029, "THB" to 0.13, "CNY" to 0.60, "HKD" to 0.55, "IDR" to 0.00027,
+        )
+
+        data class Money(val currency: String, val value: Double) {
+            val myr: Double? get() = if (currency == "MYR") value
+                else APPROX_MYR_PER_UNIT[currency]?.let { Math.round(value * it * 100) / 100.0 }
+        }
+
+        /** First money amount in the text: RM/MYR first, else a supported foreign currency. */
+        fun parseMoney(text: String): Money? {
+            parseAmount(text)?.let { return Money("MYR", it) }
+            val m = FOREIGN.find(text) ?: return null
+            val v = m.groupValues[2].replace(",", "").toDoubleOrNull() ?: return null
+            return Money(m.groupValues[1], v)
+        }
 
         private val REFUND = Regex("\\b(refund|refunded|reversal|reversed|dikembalikan|bayaran balik|pemulangan|cashback)\\b")
         private val INCOMING = Regex(
@@ -169,7 +196,8 @@ class NotificationParser(
             // Card descriptors: "WATSON'S CS BANGI (M60 SELANGOR MYS" -> drop the unclosed "(..." tail
             if (c.count { it == '(' } > c.count { it == ')' }) c = c.substringBeforeLast('(')
             // ...and the trailing country code "MYS"
-            c = c.replace(Regex("\\s+MYS$", RegexOption.IGNORE_CASE), "")
+            c = c.replace("*", " ").replace(Regex("\\s+"), " ").trim()
+            c = c.replace(Regex("\\s+(MYS|USA|SGP|GBR|AUS|JPN|THA|IDN|CHN|HKG|IRL|NLD|DEU|FRA)$", RegexOption.IGNORE_CASE), "")
             c = c.trim().trim('"', '\'', '.', ':', '-', ' ').take(80)
             return c.ifEmpty { null }
         }

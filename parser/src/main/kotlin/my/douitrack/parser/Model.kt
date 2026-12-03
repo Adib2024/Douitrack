@@ -19,6 +19,10 @@ data class Txn(
     val category: String,
     val source: String,
     val raw: String,
+    /** ISO code of what the notification showed; amount above is always MYR. */
+    val currency: String = "MYR",
+    /** Original amount when currency != MYR (converted with an approximate rate; the server re-converts with the day's rate). */
+    val foreignAmount: Double? = null,
 )
 
 sealed interface ParseResult {

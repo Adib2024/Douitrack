@@ -12,10 +12,10 @@ Deno.serve(async (req) => {
   const nextMonth = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
 
   const { data, error } = await admin().from("txns")
-    .select("id, date, amount, merchant, category, source, note, origin, raw, created_at")
+    .select("id, date, amount, merchant, category, source, note, origin, raw, created_at, currency, foreign_amount")
     .gte("date", `${month}-01`).lt("date", nextMonth)
     .order("date", { ascending: false }).order("created_at", { ascending: false })
     .limit(2000);
   if (error) return json({ error: error.message }, 500);
-  return json({ month, txns: (data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })) });
+  return json({ month, txns: (data ?? []).map((t) => ({ ...t, amount: Number(t.amount), foreign_amount: t.foreign_amount === null ? null : Number(t.foreign_amount) })) });
 });

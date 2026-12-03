@@ -43,6 +43,9 @@ data class LocalTxn(
     val uploaded: Boolean = false,
     val attempts: Int = 0,
     val lastError: String? = null,
+    /** null = MYR; else the currency the notification showed (amount is the MYR estimate). */
+    val currency: String? = null,
+    val foreignAmount: Double? = null,
 )
 
 @Entity(tableName = "rule")
@@ -110,7 +113,7 @@ interface SeenDao {
 
 @Database(
     entities = [RawLog::class, LocalTxn::class, RuleEntity::class, SeenPackage::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDb : RoomDatabase() {
@@ -121,6 +124,14 @@ abstract class AppDb : RoomDatabase() {
 
     companion object {
         fun build(context: Context): AppDb =
-            Room.databaseBuilder(context, AppDb::class.java, "douitrack.db").build()
+            Room.databaseBuilder(context, AppDb::class.java, "douitrack.db").addMigrations(MIGRATION_1_2).build()
+
+        /** v2: foreign-currency card spend. */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE local_txn ADD COLUMN currency TEXT")
+                db.execSQL("ALTER TABLE local_txn ADD COLUMN foreignAmount REAL")
+            }
+        }
     }
 }

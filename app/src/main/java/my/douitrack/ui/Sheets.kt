@@ -106,6 +106,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text(rm(t.amount, sign = true), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.8f),
                     color = if (t.amount < 0) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
+                t.original?.let { Text("$it · converted at that day's rate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(listOfNotNull(dayLabel(t.date), t.source, t.origin?.takeIf { it != "notif" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 t.note?.let { Spacer(Modifier.height(6.dp)); Text("“$it”", style = MaterialTheme.typography.bodyMedium) }

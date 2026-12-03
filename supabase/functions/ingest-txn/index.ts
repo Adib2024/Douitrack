@@ -4,7 +4,24 @@ import { admin, categorise, checkAuth, json } from "../_shared/common.ts";
 type Txn = {
   id: string; date: string; amount: number; merchant?: string | null; category?: string | null;
   source?: string | null; note?: string | null; origin?: string | null; raw?: string | null;
+  currency?: string | null; foreign_amount?: number | null;
 };
+
+/** MYR per unit of `cur` on `date` (ECB reference rate via Frankfurter). null if unavailable. */
+const fxCache = new Map<string, number | null>();
+async function myrRate(cur: string, date: string): Promise<number | null> {
+  const key = `${cur}:${date}`;
+  if (fxCache.has(key)) return fxCache.get(key)!;
+  let rate: number | null = null;
+  try {
+    const r = await fetch(`https://api.frankfurter.app/${date}?from=${encodeURIComponent(cur)}&to=MYR`, { signal: AbortSignal.timeout(4000) });
+    if (r.ok) rate = Number((await r.json())?.rates?.MYR) || null;
+  } catch { rate = null; }
+  fxCache.set(key, rate);
+  return rate;
+}
+
+const CUR_RE = /^[A-Z]{3}$/;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -34,16 +51,25 @@ Deno.serve(async (req) => {
     rules = data ?? [];
   }
 
-  const rows = items.map((t) => {
+  const rows = await Promise.all(items.map(async (t) => {
     let category = t.category || "Misc";
     if (category === "Misc") category = categorise(t.merchant, rules) ?? "Misc";
+    // Foreign card spend: the app sends an estimate; replace it with that day's rate when we can.
+    const cur = typeof t.currency === "string" && CUR_RE.test(t.currency) ? t.currency : "MYR";
+    const foreign = cur !== "MYR" && typeof t.foreign_amount === "number" && Number.isFinite(t.foreign_amount) ? t.foreign_amount : null;
+    let amount = t.amount;
+    if (foreign !== null) {
+      const rate = await myrRate(cur, t.date);
+      if (rate) amount = foreign * rate;
+    }
     return {
-      id: t.id, date: t.date, amount: Math.round(t.amount * 100) / 100,
+      id: t.id, date: t.date, amount: Math.round(amount * 100) / 100,
+      currency: foreign !== null ? cur : "MYR", foreign_amount: foreign,
       merchant: t.merchant?.slice(0, 200) ?? null, category,
       source: t.source ?? null, note: t.note?.slice(0, 500) ?? null,
       origin: t.origin ?? "notif", raw: t.raw?.slice(0, 2000) ?? null,
     };
-  });
+  }));
 
   const { error } = await db.from("txns").upsert(rows, { onConflict: "id" });
   if (error) return json({ error: error.message }, 500);

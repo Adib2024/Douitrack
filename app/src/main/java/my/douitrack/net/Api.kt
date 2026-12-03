@@ -55,6 +55,7 @@ class Api(private val token: () -> String) {
                 put("merchant", t.merchant ?: JSONObject.NULL); put("category", t.category)
                 put("source", t.source ?: JSONObject.NULL); put("note", t.note ?: JSONObject.NULL)
                 put("origin", t.origin); put("raw", t.raw ?: JSONObject.NULL)
+                if (t.currency != null && t.foreignAmount != null) { put("currency", t.currency); put("foreign_amount", t.foreignAmount) }
             })
         }
         val res = JSONObject(call("POST", "ingest-txn", arr.toString()))

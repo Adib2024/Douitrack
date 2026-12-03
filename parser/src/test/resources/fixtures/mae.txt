@@ -155,3 +155,19 @@ text: Successful payment of RM 21.40 to Maybank Master Card. REF:000000000M
 expect: expense
 amount: 21.40
 category: Transfer - own
+---
+# REAL (2026-12-03): foreign-currency card spend. Amount is converted to MYR (approx; server re-converts).
+package: com.maybank2u.life
+title: Maybank2u: Card Transaction
+text: You've just spent USD 21.60 at ANTHROPIC* CLAUDE SUB SAN FRANCISCO USA with your MasterCard Ikhwan Platinum ending 1234. View your receipt now.
+expect: expense
+amount: 92.88
+merchant: ANTHROPIC CLAUDE SUB SAN FRANCISCO
+category: Subs
+source: Maybank CC
+---
+# Unsupported currency is skipped, not guessed
+package: com.maybank2u.life
+title: Maybank2u: Card Transaction
+text: You've just spent KRW 15,000 at SEOUL CAFE KOR with your MasterCard Ikhwan Platinum ending 1234.
+expect: skipped
