@@ -46,7 +46,11 @@ import my.douitrack.ui.theme.LocalSemantic
 fun OnboardingScreen(onDone: () -> Unit) {
     val ctx = LocalContext.current
     val access = rememberOnResume { hasNotificationAccess(ctx) }
-    var hasToken by remember { mutableStateOf(Graph.prefs.token.isNotEmpty()) }
+    var tokenSaved by remember { mutableStateOf(false) }
+    // Re-read on resume: the setup link can connect the app while this screen is open.
+    val linked = rememberOnResume { Graph.prefs.token.isNotEmpty() }
+    val hasToken = linked || tokenSaved
+    var name by remember { mutableStateOf(Graph.prefs.ownNames.joinToString(", ")) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
@@ -66,7 +70,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
 
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Step(1, "Allow notification access", "So Douitrack can read payment alerts from MAE, PB, Setel, TNG and Samsung Wallet.", access) {
+                Step(1, "Allow notification access", "So Douitrack can read payment alerts from your bank and e-wallet apps.", access) {
                     if (access) Text("Granted", color = LocalSemantic.current.success, style = MaterialTheme.typography.labelLarge)
                     else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { openNotificationAccess(ctx) }) { Text("Open settings") }
@@ -75,8 +79,14 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         TextButton(onClick = { openAppDetails(ctx) }) { Text("Open app info") }
                     }
                 }
-                Step(2, "Connect to your database", "Paste the INGEST_TOKEN you saved in Supabase.", hasToken) {
-                    TokenField { hasToken = Graph.prefs.token.isNotEmpty() }
+                Step(2, "Connect", if (hasToken) "Connected through your setup link." else "Open the setup link you were sent, or paste your token.", hasToken) {
+                    if (!hasToken) TokenField { tokenSaved = Graph.prefs.token.isNotEmpty() }
+                }
+                Step(3, "Your name (optional)", "As your bank shows it, e.g. MUHAMMAD ALI BIN ABU. Money you send to yourself won't count as spending.", name.isNotBlank()) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = name, onValueChange = { name = it }, singleLine = true,
+                        placeholder = { Text("Full name") }, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 SurfaceCard {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +96,10 @@ fun OnboardingScreen(onDone: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Button(onClick = onDone, enabled = access && hasToken, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Start tracking") }
+                Button(onClick = {
+                    Graph.prefs.ownNames = name.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    Graph.invalidateParser(); onDone()
+                }, enabled = access && hasToken, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Start tracking") }
                 TextButton(onClick = onDone, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Skip for now") }
                 Spacer(Modifier.height(16.dp))
             }

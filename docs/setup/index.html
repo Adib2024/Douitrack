@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Douitrack Setup</title>
+<style>
+  :root { --teal:#0F766E; --teal-d:#115E59; --mint:#5EEAD4; --bg:#F5F7F9; --card:#fff; --ink:#0F172A; --muted:#64748B; --line:#E5EAF0; --warn:#B45309; --warn-bg:#FEF3C7; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0B1215; --card:#141E23; --ink:#E6EDF0; --muted:#94A3B8; --line:#243037; --warn:#FBBF24; --warn-bg:#3A2A0A; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  .hero { background: linear-gradient(135deg, #0F766E, #115E59 55%, #134E4A); color:#fff; border-radius: 24px; padding: 24px; text-align:center; }
+  .logo { width:64px; height:64px; margin:0 auto 12px; background:#fff; border-radius:18px; display:grid; place-items:center; }
+  .bars span { display:block; height:7px; border-radius:4px; margin:4px 0; }
+  .hero h1 { margin: 0 0 4px; font-size: 26px; }
+  .hero p { margin:0; opacity:.9; }
+  .step { background:var(--card); border-radius:20px; padding:18px; margin-top:14px; border:1px solid var(--line); }
+  .step h2 { margin:0 0 6px; font-size:18px; display:flex; gap:10px; align-items:center; }
+  .n { width:28px; height:28px; border-radius:50%; background:#CCFBF1; color:#042F2E; display:inline-grid; place-items:center; font-size:15px; flex:none; }
+  .step p, .step li { color:var(--muted); margin:6px 0; }
+  .step ol { padding-left: 20px; margin: 6px 0; }
+  b { color: var(--ink); }
+  .btn { display:block; width:100%; text-align:center; padding:14px 16px; border-radius:14px; font-weight:600; text-decoration:none; margin-top:10px; font-size:17px; }
+  .primary { background:var(--teal); color:#fff; }
+  .ghost { border:1.5px solid var(--teal); color:var(--teal); }
+  @media (prefers-color-scheme: dark) { .ghost { color: var(--mint); border-color: var(--mint); } .n { background:#134E4A; color:#CCFBF1; } }
+  .note { background:var(--warn-bg); color:var(--ink); border-radius:12px; padding:10px 12px; font-size:14px; margin-top:10px; }
+  .bad { display:none; }
+  .foot { color:var(--muted); font-size:13px; text-align:center; margin-top:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="logo"><div class="bars" style="width:34px">
+      <span style="width:34px;background:#0F766E"></span><span style="width:24px;background:#0F766E;opacity:.55"></span><span style="width:14px;background:#2DD4BF"></span>
+    </div></div>
+    <h1>Douitrack</h1>
+    <p>Rekod perbelanjaan anda secara automatik daripada notifikasi bank.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">1</span> Muat turun app</h2>
+    <a class="btn primary" href="https://github.com/Adib2024/Douitrack/releases/latest/download/douitrack.apk">⬇ Muat turun Douitrack</a>
+    <ol>
+      <li>Selepas siap, tekan fail <b>douitrack.apk</b> → <b>Install</b>.</li>
+      <li>Jika diminta, benarkan <b>"Install unknown apps"</b> untuk browser ini.</li>
+    </ol>
+    <div class="note">
+      Jika keluar <b>"App blocked to protect your device"</b>: buka <b>Play Store</b> → gambar profil → <b>Play Protect</b> → ⚙️ → matikan <b>Scan apps with Play Protect</b>. Install semula, kemudian hidupkan balik.
+    </div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">2</span> Sambung akaun anda</h2>
+    <p>Selepas app di-install, tekan butang ini. App akan dibuka dan disambung secara automatik — tiada apa perlu ditaip.</p>
+    <a id="connect" class="btn primary" href="#">🔗 Sambung Douitrack</a>
+    <p id="nolink" class="note bad">Link ini tidak lengkap. Minta link setup yang penuh daripada orang yang hantar kepada anda.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">3</span> Benarkan akses notifikasi</h2>
+    <ol>
+      <li>Dalam app, tekan <b>Open settings</b> → hidupkan <b>Douitrack</b>.</li>
+      <li>Jika butang itu kelabu: <b>Settings → Apps → Douitrack → ⋮ (atas kanan) → Allow restricted settings</b>, kemudian cuba lagi.</li>
+      <li>Masukkan nama penuh anda seperti dalam bank, tekan <b>Start tracking</b>.</li>
+      <li>Untuk Samsung: <b>Settings → Apps → Douitrack → Battery → Unrestricted</b>.</li>
+    </ol>
+    <p>Siap! Setiap kali anda bayar guna app bank atau e-wallet, ia akan direkod sendiri. Jika app tanya <b>"Track payments from …?"</b> untuk bank anda, tekan <b>Track</b>.</p>
+  </div>
+
+  <p class="foot">Link ini peribadi — jangan kongsi dengan orang lain.<br>Kod OTP / TAC / PIN tidak pernah disimpan.</p>
+</div>
+<script>
+  // The token is in the URL fragment (#t=...), which browsers never send to any server.
+  var m = /[#&]t=([A-Za-z0-9_\-]{20,512})/.exec(location.hash);
+  var a = document.getElementById('connect');
+  if (m) {
+    var token = m[1];
+    var fallback = encodeURIComponent(location.href.split('#')[0]);
+    a.href = 'intent://setup#Intent;scheme=douitrack;package=my.douitrack;S.token=' + token +
+             ';S.browser_fallback_url=' + fallback + ';end';
+  } else {
+    a.style.display = 'none';
+    document.getElementById('nolink').style.display = 'block';
+  }
+</script>
+</body>
+</html>

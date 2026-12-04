@@ -1,5 +1,5 @@
 // POST /ingest-txn  body: Txn | Txn[]  → upsert. Re-applies category_rules when category is Misc/empty.
-import { admin, categorise, checkAuth, json } from "../_shared/common.ts";
+import { admin, authUser, categorise, json } from "../_shared/common.ts";
 
 type Txn = {
   id: string; date: string; amount: number; merchant?: string | null; category?: string | null;
@@ -27,8 +27,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-  const denied = checkAuth(req);
-  if (denied) return denied;
+  const uid = await authUser(req);
+  if (uid instanceof Response) return uid;
 
   let body: unknown;
   try { body = await req.json(); } catch { return json({ error: "invalid json" }, 400); }
@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   const needRules = items.some((t) => !t.category || t.category === "Misc");
   let rules: { keyword: string; category: string }[] = [];
   if (needRules) {
-    const { data, error } = await db.from("category_rules").select("keyword, category");
+    const { data, error } = await db.from("category_rules").select("keyword, category").eq("user_id", uid);
     if (error) return json({ error: error.message }, 500);
     rules = data ?? [];
   }
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
       if (rate) amount = foreign * rate;
     }
     return {
-      id: t.id, date: t.date, amount: Math.round(amount * 100) / 100,
+      user_id: uid, id: t.id, date: t.date, amount: Math.round(amount * 100) / 100,
       currency: foreign !== null ? cur : "MYR", foreign_amount: foreign,
       merchant: t.merchant?.slice(0, 200) ?? null, category,
       source: t.source ?? null, note: t.note?.slice(0, 500) ?? null,
@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
     };
   }));
 
-  const { error } = await db.from("txns").upsert(rows, { onConflict: "id" });
+  const { error } = await db.from("txns").upsert(rows, { onConflict: "user_id,id" });
   if (error) return json({ error: error.message }, 500);
   return json({ ok: true, count: rows.length, categories: rows.map((r) => ({ id: r.id, category: r.category })) });
 });

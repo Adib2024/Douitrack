@@ -74,6 +74,13 @@ class ParserTest {
         assertEquals(92.10, m.value, 0.001)
     }
 
+    @Test fun genericAppUsesItsLabelAsSource() {
+        val p = NotificationParser(sources = listOf(SourceApp("com.cimb.octo", Bank.GENERIC, true, "CIMB OCTO")))
+        val r = p.parse(Notif("com.cimb.octo", "Payment", "You have successfully paid RM15.50 to KK MART BANGI.", t0)) as ParseResult.Expense
+        assertEquals("CIMB OCTO", r.txn.source)
+        assertEquals(Categories.GROCERIES, r.txn.category)
+    }
+
     @Test fun terimaKasihIsNotIncoming() {
         val r = mae("Pembayaran RM10.00 kepada KEDAI MAKAN ALI berjaya. Terima kasih.")
         assertTrue(r.toString(), r is ParseResult.Expense)

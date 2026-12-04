@@ -49,6 +49,8 @@ jobs:
           [ -z "$KEYSTORE_PATH" ] && unset KEYSTORE_PATH KEYSTORE_PASS
           ./gradlew :app:assembleRelease --console=plain
           mv app/build/outputs/apk/release/app-release.apk "douitrack-v${{ github.run_number }}.apk"
+          # Fixed name too, so releases/latest/download/douitrack.apk always gets the newest build.
+          cp "douitrack-v${{ github.run_number }}.apk" douitrack.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -71,7 +73,9 @@ jobs:
           name: Douitrack v${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           make_latest: "true"
-          files: douitrack-v${{ github.run_number }}.apk
+          files: |
+            douitrack-v${{ github.run_number }}.apk
+            douitrack.apk
           body: |
             ${{ github.event.head_commit.message }}
 

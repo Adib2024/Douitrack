@@ -30,11 +30,11 @@ class Prefs(context: Context) {
                 val p = line.split("|")
                 if (p.size < 3) return@mapNotNull null
                 val bank = runCatching { Bank.valueOf(p[1]) }.getOrDefault(Bank.GENERIC)
-                SourceApp(p[0], bank, p[2] == "1")
+                SourceApp(p[0], bank, p[2] == "1", p.getOrNull(3)?.ifBlank { null })
             }
         }
         set(v) = plain.edit().putString(
-            "sources", v.joinToString("\n") { "${it.packageName}|${it.bank.name}|${if (it.enabled) 1 else 0}" }
+            "sources", v.joinToString("\n") { "${it.packageName}|${it.bank.name}|${if (it.enabled) 1 else 0}|${it.label.orEmpty().replace("|", " ")}" }
         ).apply()
 
     /** Adds newly introduced default sources to a saved whitelist (keeps user edits). */
@@ -49,6 +49,11 @@ class Prefs(context: Context) {
         }
         plain.edit().putInt("sources_v", 2).apply()
     }
+
+    /** Packages the user said "no" to in the "Track this app?" suggestion. */
+    var dismissedSuggestions: Set<String>
+        get() = plain.getStringSet("dismissed_suggestions", emptySet()) ?: emptySet()
+        set(v) = plain.edit().putStringSet("dismissed_suggestions", v).apply()
 
     var ownNames: List<String>
         get() = (plain.getString("own_names", "") ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }

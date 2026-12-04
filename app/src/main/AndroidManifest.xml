@@ -9,6 +9,13 @@
     <!-- Samsung Wallet nudge + 9 pm check-in -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Lets "Track this app?" show bank apps by name (launcher apps only). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+        </intent>
+    </queries>
+
     <application
         android:name=".DouitrackApp"
         android:allowBackup="false"
@@ -29,6 +36,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Setup link: douitrack://setup (token comes as an extra from the setup page) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="douitrack" android:host="setup" />
             </intent-filter>
         </activity>
 

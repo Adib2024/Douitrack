@@ -14,7 +14,8 @@ enum class Bank(val label: String) {
     GENERIC("Other"),
 }
 
-data class SourceApp(val packageName: String, val bank: Bank, val enabled: Boolean = true)
+/** [label] = the app's display name, used as the source for apps without a dedicated parser. */
+data class SourceApp(val packageName: String, val bank: Bank, val enabled: Boolean = true, val label: String? = null)
 
 object Sources {
     /**

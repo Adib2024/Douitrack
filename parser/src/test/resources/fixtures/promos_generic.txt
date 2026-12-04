@@ -1,0 +1,17 @@
+# Promotions from wallet/shopping apps must not count as spending
+package: my.com.tngdigital.ewallet
+title: Weekend deal!
+text: Get RM5 off your next purchase with TNG eWallet. Limited time, claim now!
+expect: skipped
+---
+package: my.com.tngdigital.ewallet
+text: Enjoy 20% cashback up to RM10.00 at participating stores this weekend.
+expect: skipped
+---
+# ...but a real payment that mentions a voucher is still a payment
+package: my.com.tngdigital.ewallet
+title: Payment successful
+text: You have paid RM12.00 to ZUS COFFEE KAJANG. Voucher RM2.00 applied.
+expect: expense
+amount: 12.00
+category: Food - Coffee

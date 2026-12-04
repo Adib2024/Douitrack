@@ -1,11 +1,11 @@
 // GET /summary?month=YYYY-MM  → per budget line spent/budget, today & week totals,
 // last 20 txns, plus categories + rules so the app can cache them.
-import { admin, checkAuth, json, myToday } from "../_shared/common.ts";
+import { admin, authUser, json, myToday } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "method not allowed" }, 405);
-  const denied = checkAuth(req);
-  if (denied) return denied;
+  const uid = await authUser(req);
+  if (uid instanceof Response) return uid;
   const db = admin();
 
   const today = myToday();
@@ -20,11 +20,11 @@ Deno.serve(async (req) => {
   const from = weekStart < monthStart ? weekStart : monthStart;
 
   const [budgets, cats, rules, txns, recent] = await Promise.all([
-    db.from("budgets").select("line, monthly"),
+    db.from("budgets").select("line, monthly").eq("user_id", uid),
     db.from("categories").select("category, line"),
-    db.from("category_rules").select("keyword, category").order("keyword"),
-    db.from("txns").select("date, amount, category").gte("date", from).lt("date", nextMonth),
-    db.from("txns").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(20),
+    db.from("category_rules").select("keyword, category").eq("user_id", uid).order("keyword"),
+    db.from("txns").select("date, amount, category").eq("user_id", uid).gte("date", from).lt("date", nextMonth),
+    db.from("txns").select("*").eq("user_id", uid).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(20),
   ]);
   for (const r of [budgets, cats, rules, txns, recent]) if (r.error) return json({ error: r.error.message }, 500);
 
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     totalBudget: r2(lines.reduce((s, l) => s + l.budget, 0)),
     todayTotal: r2(todayTotal), weekTotal: r2(weekTotal), outOfBudget: r2(outOfBudget),
     byCategory: Object.fromEntries([...byCategory].map(([k, v]) => [k, r2(v)])),
-    recent: (recent.data ?? []).map(({ raw: _raw, ...rest }) => ({ ...rest, amount: Number(rest.amount) })),
+    recent: (recent.data ?? []).map(({ raw: _raw, user_id: _u, ...rest }) => ({ ...rest, amount: Number(rest.amount) })),
     categories: cats.data, rules: rules.data,
   });
 });

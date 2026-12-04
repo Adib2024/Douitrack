@@ -77,7 +77,12 @@ fun HomeScreen(
             summary = summary, pending = pending.map { it.toRow() }, loading = loading, error = error,
             access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
             onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState,
-            updateBanner = { UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp)) },
+            updateBanner = {
+                Column {
+                    UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp))
+                    TrackAppSuggestion(Modifier.padding(bottom = 12.dp))
+                }
+            },
         )
     }
 }

@@ -1,10 +1,10 @@
 // GET /txns?month=YYYY-MM  → all txns of that month (newest first), for the Activity screen.
-import { admin, checkAuth, json, myToday } from "../_shared/common.ts";
+import { admin, authUser, json, myToday } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "method not allowed" }, 405);
-  const denied = checkAuth(req);
-  if (denied) return denied;
+  const uid = await authUser(req);
+  if (uid instanceof Response) return uid;
 
   const month = new URL(req.url).searchParams.get("month") ?? myToday().slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(month)) return json({ error: "bad month" }, 400);
@@ -13,6 +13,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await admin().from("txns")
     .select("id, date, amount, merchant, category, source, note, origin, raw, created_at, currency, foreign_amount")
+    .eq("user_id", uid)
     .gte("date", `${month}-01`).lt("date", nextMonth)
     .order("date", { ascending: false }).order("created_at", { ascending: false })
     .limit(2000);

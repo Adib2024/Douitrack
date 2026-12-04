@@ -37,6 +37,8 @@ class NotificationParser(
         val lower = raw.lowercase(Locale.ROOT)
         val refund = REFUND.containsMatchIn(lower)
         if (!refund && INCOMING.containsMatchIn(lower)) return ParseResult.Skipped("incoming money")
+        // Wallet/shopping apps advertise with amounts ("RM5 off!"); only confirmations are spending.
+        if (PROMO.containsMatchIn(lower) && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
         if (amount == 0.0) return ParseResult.Skipped("zero amount")
         if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
 
@@ -73,7 +75,7 @@ class NotificationParser(
             }
             Bank.MAYBANK -> if (isCard) "Maybank CC" else "M2U"
             Bank.PBB -> if (isCard) "PB CC" else "PB"
-            else -> src.bank.label
+            else -> src.label ?: src.bank.label
         }
 
         val signed = if (refund) -amount else amount
@@ -145,6 +147,8 @@ class NotificationParser(
             "\\b(received|diterima|menerima|salary|gaji|credited|dikreditkan|incoming|deposited|masuk|sent you)\\b" +
                 "|\\bcredit\\b(?!\\s+(card|limit))"
         )
+        private val PROMO = Regex("\\b(off|vouchers?|promo|promotion|discount|deals?|sale|win|free|claim|offer|limited time|coins|rebate|grab it|shop now|hurry)\\b|%")
+        private val CONFIRMED = Regex("\\b(paid|payment|spent|charged|successful|successfully|berjaya|transaction|purchase|debited|transferred|pembayaran|order placed)\\b")
         private val QR = Regex("\\bqr|scan\\s*(&|and)?\\s*pay")
         private val TRANSFER = Regex("\\b(transfer|transferred|duitnow|pindahan|dipindahkan|sent to|send to)\\b")
         /** Malaysian personal-name markers: a payment to a person, not a shop. */

@@ -58,6 +58,16 @@ class MainActivity : ComponentActivity() {
     private val openAdd = mutableStateOf<String?>(null)
 
     private fun handle(intent: Intent?) {
+        // Setup link from the setup page: save the personal token, then go straight on.
+        if (intent?.data?.scheme == "douitrack" && intent.data?.host == "setup") {
+            val token = intent.getStringExtra("token") ?: intent.data?.getQueryParameter("t")
+            if (!token.isNullOrBlank() && token.length in 20..512) {
+                Graph.prefs.token = token
+                my.douitrack.work.UploadWorker.enqueue(this)
+                android.widget.Toast.makeText(this, "Connected ✓", android.widget.Toast.LENGTH_LONG).show()
+            }
+            intent.data = null
+        }
         if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "add") {
             openAdd.value = intent.getStringExtra(Reminders.EXTRA_METHOD) ?: "Cash"
             intent.removeExtra(Reminders.EXTRA_OPEN)

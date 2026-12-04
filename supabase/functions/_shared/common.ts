@@ -16,14 +16,32 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** Returns an error Response if the bearer token is missing/wrong, else null. */
-export function checkAuth(req: Request): Response | null {
-  const expected = Deno.env.get("INGEST_TOKEN");
-  if (!expected) return json({ error: "server not configured" }, 500);
+async function sha256hex(s: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+let ownerId: string | null = null;
+
+/**
+ * Who is calling? The owner uses the INGEST_TOKEN secret; everyone else a personal token,
+ * stored only as a SHA-256 hash in `users`. Returns the user id, or an error Response.
+ */
+export async function authUser(req: Request): Promise<string | Response> {
   const header = req.headers.get("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!token || !timingSafeEqual(token, expected)) return json({ error: "unauthorized" }, 401);
-  return null;
+  if (!token || token.length > 512) return json({ error: "unauthorized" }, 401);
+  const db = admin();
+  const expected = Deno.env.get("INGEST_TOKEN");
+  if (expected && timingSafeEqual(token, expected)) {
+    if (!ownerId) {
+      const { data } = await db.from("users").select("id").eq("is_owner", true).limit(1).maybeSingle();
+      ownerId = data?.id ?? null;
+    }
+    return ownerId ?? json({ error: "server not configured" }, 500);
+  }
+  const { data } = await db.from("users").select("id").eq("token_hash", await sha256hex(token)).maybeSingle();
+  return data?.id ?? json({ error: "unauthorized" }, 401);
 }
 
 export function admin(): SupabaseClient {

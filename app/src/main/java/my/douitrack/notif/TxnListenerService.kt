@@ -17,6 +17,12 @@ import my.douitrack.work.WalletCheckWorker
 class TxnListenerService : NotificationListenerService() {
     private companion object {
         const val WINDOW = 5 * 60_000L
+        /** Chat/mail apps: RM amounts there are conversations, not payments. Never suggested. */
+        val NOT_PAYMENT_APPS = setOf(
+            "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.google.android.apps.messaging",
+            "com.samsung.android.messaging", "com.google.android.gm", "com.facebook.orca", "com.instagram.android",
+            "com.microsoft.office.outlook", "com.facebook.katana", "com.twitter.android", "com.zhiliaoapp.musically",
+        )
         val WALLET_HINT = Regex("pa(y|id|yment)|transaction|points?|\\bqr\\b|bayar|berjaya|success", RegexOption.IGNORE_CASE)
     }
 
@@ -48,10 +54,11 @@ class TxnListenerService : NotificationListenerService() {
         ) WalletCheckWorker.schedule(applicationContext, n.postedAt)
         when (r) {
             ParseResult.NotWhitelisted -> {
-                // Discovery mode: remember the package name only — never the text.
-                if (Graph.prefs.discovery) {
-                    val full = listOfNotNull(n.title, n.text).joinToString(" ")
-                    val hasAmount = !NotificationParser.isSensitive(full) && NotificationParser.parseAmount(full) != null
+                // Remember the package name only — never the text. Apps that show RM amounts become
+                // "Track this app?" suggestions; discovery mode also records everything else.
+                val full = listOfNotNull(n.title, n.text).joinToString(" ")
+                val hasAmount = !NotificationParser.isSensitive(full) && NotificationParser.parseMoney(full) != null
+                if (Graph.prefs.discovery || (hasAmount && n.packageName !in NOT_PAYMENT_APPS)) {
                     val old = db.seen().get(n.packageName)
                     db.seen().upsert(
                         SeenPackage(n.packageName, n.postedAt, (old?.count ?: 0) + 1, hasAmount || old?.hadAmount == true)
