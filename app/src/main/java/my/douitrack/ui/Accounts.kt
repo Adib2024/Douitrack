@@ -1,0 +1,250 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package my.douitrack.ui
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import my.douitrack.Graph
+import my.douitrack.ui.theme.LocalSemantic
+import my.douitrack.ui.theme.Money
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class Account(
+    val id: String, val name: String, val kind: String, val balance: Double, val current: Double, val adjustedBy: Double,
+    val sources: List<String>, val cardLimit: Double?, val dueDay: Int?,
+) {
+    val isCard get() = kind == "card"
+    val kindLabel get() = when (kind) { "bank" -> "Bank"; "ewallet" -> "E-wallet"; "card" -> "Credit card"; else -> "Cash" }
+    /** Next payment due date for a card. */
+    val nextDue get() = dueDay?.let { d ->
+        val t = today()
+        val thisMonth = t.withDayOfMonth(minOf(d, t.lengthOfMonth()))
+        if (!thisMonth.isBefore(t)) thisMonth else t.plusMonths(1).let { it.withDayOfMonth(minOf(d, it.lengthOfMonth())) }
+    }
+}
+data class AccountsData(val accounts: List<Account>, val assets: Double, val debt: Double, val net: Double)
+
+suspend fun loadAccounts(): AccountsData {
+    val j = JSONObject(Graph.api.accounts())
+    val a = j.getJSONArray("accounts")
+    return AccountsData((0 until a.length()).map { a.getJSONObject(it) }.map { o ->
+        val src = o.optJSONArray("sources") ?: JSONArray()
+        Account(o.getString("id"), o.getString("name"), o.getString("kind"), o.getDouble("balance"), o.getDouble("current"),
+            o.optDouble("adjusted_by", 0.0), (0 until src.length()).map { src.getString(it) },
+            if (o.isNull("card_limit")) null else o.getDouble("card_limit"), if (o.isNull("due_day")) null else o.getInt("due_day"))
+    }, j.getDouble("assets"), j.getDouble("debt"), j.getDouble("net"))
+}
+
+/** Card colours: the bank's own colours by name, else by kind. (dark text on light cards) */
+private fun cardStyle(a: Account): Pair<Brush, Color> {
+    val n = a.name.lowercase()
+    fun g(c1: Long, c2: Long) = Brush.linearGradient(listOf(Color(c1), Color(c2)))
+    return when {
+        a.isCard -> g(0xFF0F172A, 0xFF334155) to Color.White
+        n.contains("mae") || n.contains("maybank") -> g(0xFFFACC15, 0xFFEAB308) to Color(0xFF0F172A)
+        n.contains("gx") -> g(0xFF312E81, 0xFF4C1D95) to Color.White
+        n.contains("touch") || n.contains("tng") -> g(0xFF1D4ED8, 0xFF1E3A8A) to Color.White
+        n.contains("cimb") || n.contains("public") || n.contains("pb") -> g(0xFFDC2626, 0xFF991B1B) to Color.White
+        n.contains("uob") -> g(0xFF1E40AF, 0xFF0C4A6E) to Color.White
+        n.contains("shopee") -> g(0xFFF97316, 0xFFEA580C) to Color.White
+        a.kind == "cash" -> g(0xFF15803D, 0xFF166534) to Color.White
+        else -> g(0xFF0F766E, 0xFF134E4A) to Color.White
+    }
+}
+
+private val dueFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private const val PEEK = 64
+private const val CARD_H = 196
+
+/** Net worth + a wallet-style stack of account cards. Tap a card to bring it forward; tap the front card to edit. */
+@Composable
+fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
+    val sem = LocalSemantic.current
+    var front by remember(data) { mutableStateOf(data.accounts.lastOrNull()?.id) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SurfaceCard {
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Net worth", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(rm(data.net).let { if (data.net < 0) "−$it" else it }, style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f))
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("You have ${rmShort(data.assets)}", style = Money.Small, color = sem.success)
+                    Text("You owe ${rmShort(data.debt)}", style = Money.Small, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        if (data.accounts.isEmpty()) return@Column
+        Text("YOUR CARDS · TAP ONE TO OPEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Front card drawn last (on top) and fully; the rest show a strip each.
+        val ordered = data.accounts.filter { it.id != front } + data.accounts.filter { it.id == front }
+        Box(Modifier.fillMaxWidth().height((PEEK * (ordered.size - 1) + CARD_H).dp)) {
+            ordered.forEachIndexed { i, a ->
+                val y by animateDpAsState((PEEK * i).dp, label = "card")
+                AccountCard(a, Modifier.offset(y = y).zIndex(i.toFloat()), onClick = { if (a.id == front) onEdit(a) else front = a.id })
+            }
+        }
+        Text("Balances update from the payments Douitrack sees. Tap the front card to correct a balance.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AccountCard(a: Account, modifier: Modifier, onClick: () -> Unit) {
+    val (bg, ink) = cardStyle(a)
+    Column(
+        modifier.fillMaxWidth().height(CARD_H.dp).shadow(8.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+            .background(bg).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(a.name, color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(if (a.isCard) "" else rm(a.current).let { if (a.current < 0) "−$it" else it }, color = ink, style = Money.Medium)
+        }
+        Text(a.kindLabel + if (a.adjustedBy != 0.0) " · ${if (a.adjustedBy < 0) "−" else "+"}${rm(kotlin.math.abs(a.adjustedBy))} since you updated" else "",
+            color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.weight(1f))
+        if (a.isCard) {
+            Text("You owe", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(rm(a.current), color = ink, style = Money.Large, modifier = Modifier.weight(1f))
+                a.nextDue?.let { Text("Pay by ${it.format(dueFmt)}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF7F1D1D),
+                    modifier = Modifier.background(Color(0xFFFECACA), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
+            }
+            a.cardLimit?.takeIf { it > 0 }?.let { lim ->
+                Spacer(Modifier.height(8.dp))
+                BudgetBar(a.current / lim, height = 5.dp, tint = Color(0xFFFCA5A5))
+                Text("${(a.current / lim * 100).toInt()}% of ${rmShort(lim)} limit used", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+        } else {
+            Text("Balance", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+            Text(rm(a.current).let { if (a.current < 0) "−$it" else it }, color = ink, style = Money.Large)
+        }
+    }
+}
+
+/** Add / edit an account. Sources = which payments adjust its balance. */
+@Composable
+fun AccountSheet(a: Account?, onDismiss: () -> Unit, onSaved: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var name by remember { mutableStateOf(a?.name ?: "") }
+    var kind by remember { mutableStateOf(a?.kind ?: "bank") }
+    var balance by remember { mutableStateOf(a?.current?.let { String.format(Locale.US, "%.2f", it) } ?: "") }
+    var limit by remember { mutableStateOf(a?.cardLimit?.let { String.format(Locale.US, "%.0f", it) } ?: "") }
+    var due by remember { mutableStateOf(a?.dueDay?.toString() ?: "") }
+    val sources = remember { mutableStateListOf<String>().apply { addAll(a?.sources.orEmpty()) } }
+    var err by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    // Sources seen recently, plus the common ones.
+    val known = remember {
+        (listOf("MAE", "MAE QR", "MAE Transfer", "MAE Debit", "Maybank CC", "M2U", "PB CC", "GXBank", "Touch 'n Go", "Setel", "Samsung Wallet", "Cash") +
+            (AppModel.summary.value?.recent.orEmpty().mapNotNull { it.source }) + sources).distinct()
+    }
+    fun close() = scope.launch { state.hide(); onDismiss() }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (a == null) "New account" else "Edit account", style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("bank" to "Bank", "ewallet" to "E-wallet", "card" to "Card", "cash" to "Cash").forEach { (k, l) ->
+                    FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(l) })
+                }
+            }
+            OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, placeholder = { Text("e.g. MAE, Maybank Ikhwan Mastercard") },
+                singleLine = true, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(balance, { balance = it.filter { c -> c.isDigit() || c == '.' || c == '-' } },
+                label = { Text(if (kind == "card") "Amount you owe now" else "Balance now") }, prefix = { Text("RM ") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+            if (kind == "card") Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(limit, { limit = it.filter(Char::isDigit) }, label = { Text("Limit") }, prefix = { Text("RM ") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f))
+                OutlinedTextField(due, { due = it.filter(Char::isDigit).take(2) }, label = { Text("Due day") }, placeholder = { Text("18") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f))
+            }
+            Text("Payments from these update the balance", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                known.forEach { s -> FilterChip(selected = s in sources, onClick = { if (s in sources) sources.remove(s) else sources.add(s) }, label = { Text(s) }) }
+            }
+            err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (a != null) OutlinedButton(onClick = {
+                    if (!confirmDelete) { confirmDelete = true; return@OutlinedButton }
+                    scope.launch {
+                        try { Graph.api.accountsOp(JSONObject().put("op", "delete").put("id", a.id)); onSaved(); close() } catch (e: Exception) { err = friendlyError(e) }
+                    }
+                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) "Confirm delete" else "Delete", color = MaterialTheme.colorScheme.error) }
+                Button(
+                    enabled = name.isNotBlank() && balance.toDoubleOrNull() != null,
+                    onClick = {
+                        scope.launch {
+                            try {
+                                Graph.api.accountsOp(JSONObject().put("op", "save").put("data", JSONObject().apply {
+                                    a?.let { put("id", it.id) }
+                                    put("name", name.trim()); put("kind", kind); put("balance", balance.toDouble())
+                                    put("sources", JSONArray(sources.toList()))
+                                    put("card_limit", limit.toDoubleOrNull()?.takeIf { kind == "card" } ?: JSONObject.NULL)
+                                    put("due_day", due.toIntOrNull()?.takeIf { kind == "card" && it in 1..31 } ?: JSONObject.NULL)
+                                }))
+                                onSaved(); close()
+                            } catch (e: Exception) { err = friendlyError(e) }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                ) { Text("Save") }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+

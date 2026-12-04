@@ -25,7 +25,10 @@ data class TxnRow(
     val source: String?, val note: String?, val origin: String?, val raw: String? = null, val pending: Boolean = false,
     val currency: String? = null, val foreignAmount: Double? = null,
     val planId: String? = null, val part: Int? = null, val parts: Int? = null, val planTotal: Double? = null,
+    /** Full payment when it was split with others (amount = your share). */
+    val fullAmount: Double? = null,
 ) {
+    val isSplit get() = fullAmount != null && !isInstalment
     val isInstalment get() = planId != null && parts != null
     val upcoming get() = date > today().toString()
     /** "USD 21.60" for foreign card spend, else null. */
@@ -85,6 +88,7 @@ fun txnFromJson(o: JSONObject) = TxnRow(
     part = if (o.has("part") && !o.isNull("part")) o.getInt("part") else null,
     parts = if (o.has("parts") && !o.isNull("parts")) o.getInt("parts") else null,
     planTotal = if (o.has("plan_total") && !o.isNull("plan_total")) o.getDouble("plan_total") else null,
+    fullAmount = if (o.has("full_amount") && !o.isNull("full_amount")) o.getDouble("full_amount") else null,
 )
 
 fun LocalTxn.toRow() = TxnRow(id, date, amount, merchant, category, source, note, origin, raw, pending = true,

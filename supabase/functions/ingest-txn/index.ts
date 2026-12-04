@@ -73,5 +73,19 @@ Deno.serve(async (req) => {
 
   const { error } = await db.from("txns").upsert(rows, { onConflict: "user_id,id" });
   if (error) return json({ error: error.message }, 500);
+
+  // Money in from someone who owes you for a split bill → mark them paid; it's a repayment, not income.
+  for (const r of rows.filter((x) => x.category === "Income")) {
+    const { data: open } = await db.from("split_people").select("id, name, share, paid, paid_txn, splits!inner(user_id, title)")
+      .eq("splits.user_id", uid).or(`paid.eq.false,paid_txn.eq.${r.id}`);
+    const payer = String(r.merchant ?? "").toUpperCase();
+    const match = (open ?? []).find((p: any) => p.paid_txn === r.id) ?? (open ?? []).find((p: any) =>
+      !p.paid && Math.abs(Number(p.share) - r.amount) < 0.01 &&
+      String(p.name).toUpperCase().split(/\s+/).some((w: string) => w.length >= 3 && payer.includes(w)));
+    if (!match) continue;
+    await db.from("split_people").update({ paid: true, paid_txn: r.id, paid_at: new Date().toISOString() }).eq("id", match.id);
+    await db.from("txns").update({ category: "Transfer - own", note: `Paid back · ${(match as any).splits.title}` }).eq("user_id", uid).eq("id", r.id);
+    r.category = "Transfer - own";
+  }
   return json({ ok: true, count: rows.length, categories: rows.map((r) => ({ id: r.id, category: r.category })) });
 });

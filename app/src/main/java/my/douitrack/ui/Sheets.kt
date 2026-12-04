@@ -1,9 +1,12 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package my.douitrack.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -89,6 +92,7 @@ private fun CategoryGrid(selected: String, onSelect: (String) -> Unit) {
 @Composable
 fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? = null, onOpenPlan: ((String) -> Unit)? = null) {
     var splitting by remember { mutableStateOf(false) }
+    var splitBill by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var cat by remember { mutableStateOf(t.category) }
@@ -141,11 +145,14 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                 }
             }
             // Extra actions: instalments, track as item
-            if (!t.isIncome && t.amount > 0) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!t.isIncome && t.amount > 0) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (t.isInstalment && onOpenPlan != null) OutlinedButton(onClick = { onOpenPlan(t.planId!!); onDismiss() }) {
                     Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Part ${t.part} of ${t.parts}")
                 } else if (!t.isInstalment) OutlinedButton(onClick = { splitting = true }) {
                     Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pay in instalments")
+                }
+                if (!t.isInstalment && !t.isSplit) OutlinedButton(onClick = { splitBill = true }) {
+                    Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Split bill")
                 }
                 if (onTrackItem != null) OutlinedButton(onClick = { onTrackItem(t); onDismiss() }) {
                     Icon(Icons.Rounded.Inventory2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Track as item")
@@ -191,6 +198,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
             Spacer(Modifier.height(16.dp))
         }
     }
+    if (splitBill) SplitSheet(t, onDismiss = { splitBill = false; close() })
     if (splitting) SplitInstalmentsDialog(t, onDismiss = { splitting = false }, onDone = { splitting = false; close() })
 }
 

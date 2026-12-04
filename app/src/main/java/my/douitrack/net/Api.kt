@@ -101,6 +101,12 @@ class Api(private val token: () -> String) {
     suspend fun instalments(): String = call("GET", "instalment")
     suspend fun undoInstalments(planId: String) { call("DELETE", "instalment?plan=" + URLEncoder.encode(planId, "UTF-8")) }
 
+    // ── Accounts & split bills
+    suspend fun accounts(): String = call("GET", "accounts")
+    suspend fun accountsOp(body: JSONObject): JSONObject = JSONObject(call("POST", "accounts", body.toString()))
+    suspend fun splits(): String = call("GET", "splits")
+    suspend fun splitsOp(body: JSONObject): JSONObject = JSONObject(call("POST", "splits", body.toString()))
+
     // ── Plan tab: goals & items
     suspend fun plan(): String = call("GET", "plan")
     suspend fun planOp(body: JSONObject): JSONObject = JSONObject(call("POST", "plan", body.toString()))

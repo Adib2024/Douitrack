@@ -13,5 +13,9 @@ verify_jwt = false
 verify_jwt = false
 [functions.plan]
 verify_jwt = false
+[functions.accounts]
+verify_jwt = false
+[functions.splits]
+verify_jwt = false
 [functions.summary]
 verify_jwt = false

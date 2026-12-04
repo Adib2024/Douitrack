@@ -159,6 +159,7 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
                 },
             )
             if (t.isInstalment && t.planTotal != null) Text("of ${rm(t.planTotal)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (t.isSplit) Text("your share of ${rm(t.fullAmount!!)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (t.pending) Icon(Icons.Rounded.CloudUpload, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (!t.counted && !t.isIncome) Text("not counted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

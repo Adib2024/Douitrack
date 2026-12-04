@@ -1,5 +1,8 @@
 package my.douitrack.ui
 
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,7 +157,12 @@ private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: () -> Unit) {
-    var showItems by rememberSaveable { mutableStateOf(false) }
+    var section by rememberSaveable { mutableIntStateOf(0) } // 0 goals, 1 items, 2 accounts, 3 split
+    val showItems = section == 1
+    var accounts by remember { mutableStateOf<AccountsData?>(null) }
+    var splits by remember { mutableStateOf<Pair<List<Split>, Double>?>(null) }
+    var editAccount by remember { mutableStateOf<Account?>(null) }
+    var newAccount by remember { mutableStateOf(false) }
     var data by remember { mutableStateOf(Graph.prefs.cachedPlan?.let { runCatching { parsePlan(JSONObject(it)) }.getOrNull() }) }
     var err by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -167,11 +175,18 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
     var newItemBlank by remember { mutableStateOf(false) }
     val version by AppModel.version.collectAsState()
 
-    LaunchedEffect(reload, version) {
-        try { data = loadPlan(); err = null } catch (e: Exception) { if (data == null) err = friendlyError(e) }
+    LaunchedEffect(reload, version, section) {
+        try {
+            when (section) {
+                2 -> accounts = loadAccounts()
+                3 -> splits = loadSplits()
+                else -> data = loadPlan()
+            }
+            err = null
+        } catch (e: Exception) { err = friendlyError(e) }
         pulling = false
     }
-    LaunchedEffect(itemDraft) { if (itemDraft != null) { showItems = true; newItem = itemDraft; onDraftUsed() } }
+    LaunchedEffect(itemDraft) { if (itemDraft != null) { section = 1; newItem = itemDraft; onDraftUsed() } }
 
     Box(Modifier.fillMaxSize().padding(contentPadding)) {
         PullToRefreshBox(isRefreshing = pulling, onRefresh = { pulling = true; reload++ }, modifier = Modifier.fillMaxSize()) {
@@ -179,13 +194,34 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                 item {
                     Column(Modifier.padding(top = 20.dp)) {
                         Text("Plan", style = MaterialTheme.typography.headlineMedium)
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = !showItems, onClick = { showItems = false }, label = { Text("Goals") })
-                            FilterChip(selected = showItems, onClick = { showItems = true }, label = { Text("Items") })
+                        Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Goals", "Items", "Accounts", "Split").forEachIndexed { i, l ->
+                                FilterChip(selected = section == i, onClick = { section = i }, label = { Text(l) })
+                            }
                         }
                     }
                 }
                 err?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
+                if (section == 2) {
+                    val a = accounts
+                    if (a == null) item { if (err == null) SurfaceCard { SkeletonRows(3) } }
+                    else if (a.accounts.isEmpty()) item {
+                        EmptyState(Icons.Rounded.AccountBalance, "All your money in one place",
+                            "Add your bank, e-wallets and cards with today's balance. Douitrack keeps them up to date from your payments and shows your net worth.",
+                            action = "Add account", onAction = { newAccount = true })
+                    } else item { AccountsSection(a, onEdit = { editAccount = it }) }
+                    return@LazyColumn
+                }
+                if (section == 3) {
+                    val sp = splits
+                    if (sp == null) item { if (err == null) SurfaceCard { SkeletonRows(3) } }
+                    else if (sp.first.isEmpty()) item {
+                        EmptyState(Icons.Rounded.Groups, "Shared a bill?",
+                            "Open any payment in Activity and tap “Split bill”. Only your share counts toward your budget, and Douitrack ticks people off when they pay you back.",
+                            action = null, onAction = null)
+                    } else item { SplitsSection(sp.first, sp.second, onChanged = { reload++ }) }
+                    return@LazyColumn
+                }
                 val d = data
                 if (d == null) { item { if (err == null) SurfaceCard { SkeletonRows(3) } }; return@LazyColumn }
                 if (!showItems) {
@@ -222,9 +258,9 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { if (showItems) newItemBlank = true else newGoal = true },
-            icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(if (showItems) "New item" else "New goal") },
+        if (section != 3) ExtendedFloatingActionButton(
+            onClick = { when (section) { 1 -> newItemBlank = true; 2 -> newAccount = true; else -> newGoal = true } },
+            icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(when (section) { 1 -> "New item"; 2 -> "Add account"; else -> "New goal" }) },
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
@@ -232,6 +268,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
 
     val done: () -> Unit = { reload++ }
     if (newGoal || editGoal != null) GoalSheet(editGoal, onDismiss = { newGoal = false; editGoal = null }, onSaved = done)
+    if (newAccount || editAccount != null) AccountSheet(editAccount, onDismiss = { newAccount = false; editAccount = null }, onSaved = done)
     addTo?.let { g -> AddMoneyDialog(g, onDismiss = { addTo = null }, onSaved = done) }
     if (newItemBlank || newItem != null || editItem != null)
         ItemSheet(editItem, newItem, onDismiss = { newItemBlank = false; newItem = null; editItem = null }, onSaved = done)
