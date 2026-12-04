@@ -93,6 +93,14 @@ private fun cardStyle(a: Account): Pair<Brush, Color> {
     val n = a.name.lowercase()
     fun g(c1: Long, c2: Long) = Brush.linearGradient(listOf(Color(c1), Color(c2)))
     return when {
+        // Credit cards: each bank's own colours, darker than its bank account so the two don't look alike.
+        a.isCard && (n.contains("maybank") || n.contains("mae")) -> g(0xFF1C1917, 0xFF92400E) to Color.White   // black + Maybank gold
+        a.isCard && (n.contains("public") || n.contains("pb")) -> g(0xFF7F1D1D, 0xFFDC2626) to Color.White
+        a.isCard && n.contains("uob") -> g(0xFF0B1F4D, 0xFF1E40AF) to Color.White
+        a.isCard && n.contains("cimb") -> g(0xFF450A0A, 0xFFB91C1C) to Color.White
+        a.isCard && (n.contains("rhb")) -> g(0xFF0C4A6E, 0xFF0284C7) to Color.White
+        a.isCard && (n.contains("hong leong") || n.contains("hlb")) -> g(0xFF0F172A, 0xFF1D4ED8) to Color.White
+        a.isCard && n.contains("ambank") -> g(0xFF7F1D1D, 0xFFEA580C) to Color.White
         a.isCard -> g(0xFF0F172A, 0xFF334155) to Color.White
         n.contains("mae") || n.contains("maybank") -> g(0xFFFACC15, 0xFFEAB308) to Color(0xFF0F172A)
         n.contains("gx") -> g(0xFF312E81, 0xFF4C1D95) to Color.White
@@ -155,7 +163,7 @@ private fun AccountCard(a: Account, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(a.name, color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-            Text(if (a.isCard) "" else money(a.current), color = ink, style = Money.Medium)
+            Text(money(a.current), color = ink, style = Money.Medium)
         }
         Text(a.kindLabel + if (a.adjustedBy != 0.0) " · ${if (a.adjustedBy < 0) "−" else "+"}${rm(kotlin.math.abs(a.adjustedBy))} since you updated" else "",
             color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
