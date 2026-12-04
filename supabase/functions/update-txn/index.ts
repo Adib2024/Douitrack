@@ -12,6 +12,7 @@ Deno.serve(async (req) => {
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return json({ error: "id required" }, 400);
     const { error } = await db.from("txns").delete().eq("user_id", uid).eq("id", id);
+    if (!error) await db.from("deleted_txns").upsert({ user_id: uid, id }, { onConflict: "user_id,id" });
     return error ? json({ error: error.message }, 500) : json({ ok: true });
   }
   // Android HttpURLConnection cannot send PATCH, so POST is accepted too.

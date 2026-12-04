@@ -168,7 +168,12 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                         if (!confirmDelete) { confirmDelete = true; return@OutlinedButton }
                         busy = true
                         scope.launch {
-                            try { Graph.api.deleteTxn(t.id); Graph.db.txns().delete(t.id); AppModel.changed(); close() }
+                            try {
+                                Graph.api.deleteTxn(t.id)
+                                // Keep a hidden local copy so the same notification read again is recognised and skipped.
+                                Graph.db.txns().markUploaded(t.id, t.category)
+                                AppModel.changed(); close()
+                            }
                             catch (e: Exception) { err = friendlyError(e) }
                             busy = false
                         }

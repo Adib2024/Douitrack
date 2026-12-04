@@ -29,6 +29,14 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const APP_VIA_CARD = /using your (?:bank |credit |debit )?card|paid (?:with|by) (?:your )?(?:bank |credit |debit )?card|charged to your (?:\w+ )?card/i;
 const CARD_SRC = /\bCC\b|debit|card|kad/i;
 const CARD_RAW = /card transaction|with your (?:\w+ )*(?:master ?card|visa|debit card|credit card|card)|kad (?:kredit|debit)/i;
+/** Card alert that is a pre-authorisation hold by the app: "SETEL FUEL PASSTHROU" RM40 vs Setel RM14.75. */
+const HOLD_APPS: [RegExp, RegExp][] = [[/setel/i, /setel|fuel pass ?thro/i]];
+function isHold(card: { merchant?: string | null; amount: unknown }, app: { source?: string | null; merchant?: string | null; amount: unknown }): boolean {
+  if (Number(card.amount) < Number(app.amount)) return false;
+  const appName = `${app.source ?? ""} ${app.merchant ?? ""}`;
+  return HOLD_APPS.some(([a, c]) => a.test(appName) && c.test(card.merchant ?? ""));
+}
+
 function payKind(t: { source?: string | null; raw?: string | null; category?: string | null }): "app" | "card" | null {
   if (t.category === "Income") return null;
   const raw = t.raw ?? "";
@@ -55,6 +63,13 @@ Deno.serve(async (req) => {
   }
 
   const db = admin();
+  // Deleted by the user before? Don't bring it back (the notification may be read again).
+  const { data: gone } = await db.from("deleted_txns").select("id").eq("user_id", uid).in("id", items.map((t) => t.id));
+  const goneIds = new Set((gone ?? []).map((g: { id: string }) => g.id));
+  const deleted = items.filter((t) => goneIds.has(t.id));
+  items.splice(0, items.length, ...items.filter((t) => !goneIds.has(t.id)));
+  if (items.length === 0)
+    return json({ ok: true, count: 0, deleted: deleted.map((t) => t.id), categories: deleted.map((t) => ({ id: t.id, category: t.category ?? "Misc" })) });
   const needRules = items.some((t) => !t.category || t.category === "Misc");
   let rules: { keyword: string; category: string }[] = [];
   if (needRules) {
@@ -93,14 +108,21 @@ Deno.serve(async (req) => {
   for (const r of rows) {
     const kind = payKind(r);
     if (!kind || r.amount <= 0) continue;
-    const { data: same } = await db.from("txns").select("id, source, raw, category, merged_ids")
-      .eq("user_id", uid).eq("date", r.date).eq("amount", r.amount).neq("id", r.id);
-    const others = same ?? [];
-    const absorbedBy = others.find((o: any) => (o.merged_ids ?? []).includes(r.id));
+    // Same day: same amount, or a card hold by the same app (Setel blocks RM40, then charges what you pumped).
+    const { data: sameDay } = await db.from("txns").select("id, amount, merchant, source, raw, category, merged_ids")
+      .eq("user_id", uid).eq("date", r.date).neq("id", r.id);
+    const others = (sameDay ?? []).filter((o: any) => {
+      if (Math.abs(Number(o.amount) - r.amount) < 0.005) return true;
+      const [app, card] = kind === "app" ? [r, o] : [o, r];
+      return isHold(card, app);
+    });
+    const absorbedBy = (sameDay ?? []).find((o: any) => (o.merged_ids ?? []).includes(r.id));
     if (absorbedBy) {                                   // already merged earlier: don't bring it back
       await db.from("txns").delete().eq("user_id", uid).eq("id", r.id);
       merged.set(r.id, absorbedBy.category); continue;
     }
+    // Prefer an exact amount match, then a hold.
+    others.sort((a: any, b: any) => Math.abs(Number(a.amount) - r.amount) - Math.abs(Number(b.amount) - r.amount));
     const partner = others.find((o: any) => payKind(o) === (kind === "app" ? "card" : "app") && !(o.merged_ids ?? []).length);
     if (!partner) continue;
     const [keep, drop] = kind === "app" ? [r, partner] : [partner, r];
@@ -123,6 +145,7 @@ Deno.serve(async (req) => {
     await db.from("txns").update({ category: "Transfer - own", note: `Paid back · ${(match as any).splits.title}` }).eq("user_id", uid).eq("id", r.id);
     r.category = "Transfer - own";
   }
-  return json({ ok: true, count: rows.length, merged: [...merged.keys()],
-    categories: rows.map((r) => ({ id: r.id, category: merged.get(r.id) ?? r.category })) });
+  return json({ ok: true, count: rows.length, merged: [...merged.keys()], deleted: deleted.map((t) => t.id),
+    categories: [...rows.map((r) => ({ id: r.id, category: merged.get(r.id) ?? r.category })),
+      ...deleted.map((t) => ({ id: t.id, category: t.category ?? "Misc" }))] });
 });
