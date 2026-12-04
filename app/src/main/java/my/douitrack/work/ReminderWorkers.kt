@@ -76,3 +76,24 @@ class EveningWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
     }
 }
+
+/** Every ~6 h: if GitHub has a newer release, notify once per version. */
+class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val r = runCatching { my.douitrack.update.Updater.latest() }.getOrNull() ?: return Result.success()
+        if (my.douitrack.update.Updater.isNewer(r) && Graph.prefs.lastNotifiedUpdate != r.tag) {
+            Reminders.update(applicationContext, r.tag)
+            Graph.prefs.lastNotifiedUpdate = r.tag
+        }
+        return Result.success()
+    }
+
+    companion object {
+        fun schedule(ctx: Context) {
+            val req = PeriodicWorkRequestBuilder<UpdateCheckWorker>(6, TimeUnit.HOURS)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("update-check", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+    }
+}

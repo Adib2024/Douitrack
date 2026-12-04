@@ -55,7 +55,8 @@ fun ActivityScreen(
     var month by remember { mutableStateOf(YearMonth.from(today())) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
-    var rows by remember { mutableStateOf<List<TxnRow>?>(null) }
+    var rows by remember { mutableStateOf(MonthRepo.cached(month)) }
+    var pulling by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -64,9 +65,11 @@ fun ActivityScreen(
     val thisMonth = YearMonth.from(today())
 
     LaunchedEffect(month, reload, version) {
+        // Saved copy first (instant), then the fresh one quietly replaces it.
+        MonthRepo.cached(month)?.let { rows = it } ?: run { rows = null }
         loading = true
-        try { rows = loadMonth(month); error = null } catch (e: Exception) { error = friendlyError(e) }
-        loading = false
+        try { rows = loadMonth(month); error = null } catch (e: Exception) { if (rows == null) error = friendlyError(e) }
+        loading = false; pulling = false
     }
 
     val all = buildList {
@@ -79,7 +82,7 @@ fun ActivityScreen(
     }
     val total = shown.filter { it.counted }.sumOf { it.amount }
 
-    PullToRefreshBox(isRefreshing = loading && rows != null, onRefresh = { reload++ }, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+    PullToRefreshBox(isRefreshing = pulling, onRefresh = { pulling = true; reload++ }, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {

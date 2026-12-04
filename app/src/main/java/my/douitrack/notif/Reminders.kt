@@ -17,6 +17,8 @@ import my.douitrack.ui.MainActivity
 /** Douitrack's own notifications: Samsung Wallet nudge + evening check-in. */
 object Reminders {
     private const val CHANNEL = "reminders"
+    private const val CHANNEL_UPDATES = "updates"
+    private const val ID_UPDATE = 1003
     const val EXTRA_OPEN = "open"            // "add"
     const val EXTRA_METHOD = "method"        // preselected "Paid with"
     private const val ID_WALLET = 1001
@@ -29,6 +31,13 @@ object Reminders {
                 nm.createNotificationChannel(
                     NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                         description = "Nudges to add payments Douitrack can't see (Samsung Wallet QR, cash)"
+                    }
+                )
+            }
+            if (nm.getNotificationChannel(CHANNEL_UPDATES) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(CHANNEL_UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = "When a new version of Douitrack is ready"
                     }
                 )
             }
@@ -63,6 +72,27 @@ object Reminders {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
         NotificationManagerCompat.from(ctx).notify(id, n)
+    }
+
+    /** "Douitrack v35 is ready" -> opens Home and checks for the update straight away. */
+    @android.annotation.SuppressLint("MissingPermission") // checked by canPost()
+    fun update(ctx: Context, tag: String) {
+        if (!canPost(ctx)) return
+        ensureChannel(ctx)
+        val pi = PendingIntent.getActivity(
+            ctx, ID_UPDATE,
+            Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN, "update")
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_stat_douitrack)
+            .setContentTitle("Douitrack $tag is ready")
+            .setContentText("Tap to update — takes a few seconds.")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(ID_UPDATE, n)
     }
 
     fun walletNudge(ctx: Context) = post(

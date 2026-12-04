@@ -56,17 +56,27 @@ private enum class Sub { NONE, SOURCES, LOG, BUDGET }
 class MainActivity : ComponentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
     private val openAdd = mutableStateOf<String?>(null)
+    private val openHome = mutableStateOf(false)
 
     private fun handle(intent: Intent?) {
         // Setup link from the setup page: save the personal token, then go straight on.
         if (intent?.data?.scheme == "douitrack" && intent.data?.host == "setup") {
             val token = intent.getStringExtra("token") ?: intent.data?.getQueryParameter("t")
             if (!token.isNullOrBlank() && token.length in 20..512) {
+                if (token != Graph.prefs.token) {
+                    // A different person: never show the previous person's saved data.
+                    MonthRepo.clear(); Graph.prefs.cachedSummary = null
+                }
                 Graph.prefs.token = token
                 my.douitrack.work.UploadWorker.enqueue(this)
                 android.widget.Toast.makeText(this, "Connected ✓", android.widget.Toast.LENGTH_LONG).show()
             }
             intent.data = null
+        }
+        if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "update") {
+            AppModel.updateRequested.value = true
+            openHome.value = true
+            intent.removeExtra(Reminders.EXTRA_OPEN)
         }
         if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "add") {
             openAdd.value = intent.getStringExtra(Reminders.EXTRA_METHOD) ?: "Cash"
@@ -82,6 +92,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handle(intent)
+        // Wake the server and fill caches in parallel while the first screen draws.
+        if (savedInstanceState == null) AppModel.prewarm(Graph.scope)
         enableEdgeToEdge()
         setContent {
             DouitrackTheme {
@@ -96,6 +108,8 @@ class MainActivity : ComponentActivity() {
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
                 var adding by rememberSaveable { mutableStateOf(false) }
                 var addMethod by rememberSaveable { mutableStateOf("Cash") }
+                val goHome = openHome.value
+                LaunchedEffect(goHome) { if (goHome) { tab = Tab.HOME; sub = Sub.NONE; openHome.value = false } }
                 val pendingAdd = openAdd.value
                 LaunchedEffect(pendingAdd) {
                     if (pendingAdd != null) { addMethod = pendingAdd; adding = true; openAdd.value = null }

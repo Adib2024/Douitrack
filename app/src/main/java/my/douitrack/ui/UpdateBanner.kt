@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,8 +50,10 @@ fun UpdateBanner(auto: Boolean, modifier: Modifier = Modifier) {
         } catch (e: Exception) { "Update check failed: ${e.message}" }
     }
 
-    LaunchedEffect(auto) {
-        if (auto && System.currentTimeMillis() - Graph.prefs.lastUpdateCheck > 6 * 3600_000L) {
+    val forced by AppModel.updateRequested.collectAsState()
+    LaunchedEffect(auto, forced) {
+        if (auto && (forced || System.currentTimeMillis() - Graph.prefs.lastUpdateCheck > 3600_000L)) {
+            AppModel.updateRequested.value = false
             runCatching { Updater.latest() }.getOrNull()?.let {
                 Graph.prefs.lastUpdateCheck = System.currentTimeMillis()
                 if (Updater.isNewer(it)) release = it

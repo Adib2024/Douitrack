@@ -3,6 +3,7 @@ package my.douitrack.ui
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import my.douitrack.Graph
 import my.douitrack.data.LocalTxn
 import my.douitrack.parser.Categories
@@ -40,10 +41,15 @@ data class CatInfo(val category: String, val line: String?, val custom: Boolean 
 private val defaultCatalog = Categories.BUDGET_LINE.map { (c, l) -> CatInfo(c, l) }
 
 /** This person's categories (built-ins in the usual order, then their own), from the server. */
+@Volatile private var catalogFor: Summary? = null
+@Volatile private var catalogCache: List<CatInfo> = emptyList()
+
 fun catalog(): List<CatInfo> {
-    val fromServer = AppModel.summary.value?.categories.orEmpty()
-    val list = fromServer.ifEmpty { defaultCatalog }
+    val s = AppModel.summary.value
+    if (catalogCache.isNotEmpty() && catalogFor === s) return catalogCache  // memoised per summary
+    val list = s?.categories.orEmpty().ifEmpty { defaultCatalog }
     return list.sortedWith(compareBy({ if (Categories.ALL.contains(it.category)) Categories.ALL.indexOf(it.category) else 1000 }, { it.category }))
+        .also { catalogCache = it; catalogFor = s }
 }
 
 fun lineOf(category: String): String? = catalog().firstOrNull { it.category == category }?.line
@@ -116,10 +122,21 @@ object AppModel {
     }
 
     fun changed() { version.value++ }
+
+    /** Set when the "update available" notification is tapped: check now, ignoring the throttle. */
+    val updateRequested = MutableStateFlow(false)
+
+    /** Wake the server and fill caches in parallel as the app opens, so tabs show fresh data quickly. */
+    fun prewarm(scope: kotlinx.coroutines.CoroutineScope) {
+        if (Graph.prefs.token.isEmpty()) return
+        val m = YearMonth.from(today())
+        scope.launch { refresh() }
+        scope.launch { runCatching { MonthRepo.fetch(m) } }
+        scope.launch { runCatching { MonthRepo.fetch(m.minusMonths(1)) } }
+    }
 }
 
-suspend fun loadMonth(month: YearMonth): List<TxnRow> =
-    JSONObject(Graph.api.txns(month.toString())).getJSONArray("txns").objects().map(::txnFromJson)
+suspend fun loadMonth(month: YearMonth): List<TxnRow> = MonthRepo.fetch(month)
 
 fun friendlyError(e: Exception): String {
     val m = e.message.orEmpty()

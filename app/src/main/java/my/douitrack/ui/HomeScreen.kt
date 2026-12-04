@@ -37,6 +37,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,9 +72,10 @@ fun HomeScreen(
 
     LaunchedEffect(version, pending.size) { AppModel.refresh() }
 
+    var pulling by remember { mutableStateOf(false) }
     PullToRefreshBox(
-        isRefreshing = loading && summary != null,
-        onRefresh = { scope.launch { AppModel.refresh() } },
+        isRefreshing = pulling,
+        onRefresh = { scope.launch { pulling = true; AppModel.refresh(); pulling = false } },
         modifier = Modifier.fillMaxSize().padding(contentPadding),
     ) {
         HomeContent(

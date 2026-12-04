@@ -89,6 +89,10 @@ class Prefs(context: Context) {
         get() = plain.getBoolean("budget_setup_dismissed", false)
         set(v) = plain.edit().putBoolean("budget_setup_dismissed", v).apply()
 
+    var lastNotifiedUpdate: String?
+        get() = plain.getString("last_notified_update", null)
+        set(v) = plain.edit().putString("last_notified_update", v).apply()
+
     var lastUpdateCheck: Long
         get() = plain.getLong("last_update_check", 0L)
         set(v) = plain.edit().putLong("last_update_check", v).apply()

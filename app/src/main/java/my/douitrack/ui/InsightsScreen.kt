@@ -32,6 +32,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,7 +59,11 @@ import java.time.YearMonth
 fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit) {
     val thisMonth = YearMonth.from(today())
     var month by remember { mutableStateOf(thisMonth) }
-    var data by remember { mutableStateOf<InsightsData?>(null) }
+    val initialBudget = AppModel.summary.value?.totalBudget ?: Categories.BUDGETS.values.sum()
+    var data by remember {
+        mutableStateOf(MonthRepo.cached(thisMonth)?.let { buildInsights(thisMonth, it, MonthRepo.cached(thisMonth.minusMonths(1)), initialBudget) })
+    }
+    var pulling by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -67,17 +73,21 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit) {
     val budget = summary?.totalBudget ?: Categories.BUDGETS.values.sum()
 
     LaunchedEffect(month, reload, version, budget) {
+        // Saved copy first (instant), then both months fetched at the same time.
+        data = MonthRepo.cached(month)?.let { buildInsights(month, it, MonthRepo.cached(month.minusMonths(1)), budget) }
         loading = true
         try {
-            val rows = loadMonth(month)
-            val prev = runCatching { loadMonth(month.minusMonths(1)) }.getOrNull()
-            data = buildInsights(month, rows, prev, budget)
+            coroutineScope {
+                val cur = async { loadMonth(month) }
+                val prev = async { runCatching { loadMonth(month.minusMonths(1)) }.getOrNull() }
+                data = buildInsights(month, cur.await(), prev.await(), budget)
+            }
             error = null
-        } catch (e: Exception) { error = friendlyError(e) }
-        loading = false
+        } catch (e: Exception) { if (data == null) error = friendlyError(e) }
+        loading = false; pulling = false
     }
 
-    PullToRefreshBox(isRefreshing = loading && data != null, onRefresh = { reload++ }, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+    PullToRefreshBox(isRefreshing = pulling, onRefresh = { pulling = true; reload++ }, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

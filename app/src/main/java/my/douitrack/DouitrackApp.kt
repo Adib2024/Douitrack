@@ -25,6 +25,7 @@ class DouitrackApp : Application() {
         UploadWorker.enqueue(this)
         my.douitrack.notif.Reminders.ensureChannel(this)
         my.douitrack.work.EveningWorker.schedule(this)
+        my.douitrack.work.UpdateCheckWorker.schedule(this)
     }
 }
 
