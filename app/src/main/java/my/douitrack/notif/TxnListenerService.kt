@@ -29,6 +29,31 @@ class TxnListenerService : NotificationListenerService() {
     private fun isSamsungWallet(pkg: String) =
         Graph.prefs.sources.any { it.packageName == pkg && it.bank == my.douitrack.parser.Bank.SAMSUNG_WALLET }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // (Re)connected — e.g. after an app update or Samsung stopping us. Payment alerts that arrived
+        // meanwhile may still be in the notification shade: read them; ones we already have are skipped.
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        Graph.scope.launch { active.mapNotNull { toNotif(it) }.forEach { handle(it, rescan = true) } }
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        // Ask Android to bind us again instead of silently staying off.
+        runCatching { requestRebind(android.content.ComponentName(this, TxnListenerService::class.java)) }
+    }
+
+    private fun toNotif(sbn: StatusBarNotification): Notif? {
+        val n = sbn.notification ?: return null
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+        if (sbn.packageName == packageName) return null
+        val extras = n.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: lines
+        return Notif(sbn.packageName, title, text, sbn.postTime)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -44,9 +69,11 @@ class TxnListenerService : NotificationListenerService() {
         Graph.scope.launch { handle(notif) }
     }
 
-    private suspend fun handle(n: Notif) {
+    private suspend fun handle(n: Notif, rescan: Boolean = false) {
         val db = Graph.db
         val r = Graph.parser().parse(n)
+        // A re-read after reconnecting only adds payments we don't have yet, silently.
+        if (rescan && (r !is ParseResult.Expense || db.txns().count(r.txn.id) > 0)) return
         // Samsung Wallet QR payments get no MAE notification. If Samsung Wallet itself posts
         // something payment-like that we couldn't turn into a txn, check back in 2 minutes.
         if (r !is ParseResult.Expense && r != ParseResult.NotWhitelisted && isSamsungWallet(n.packageName) &&

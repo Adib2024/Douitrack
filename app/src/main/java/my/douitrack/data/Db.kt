@@ -89,6 +89,7 @@ interface TxnDao {
     @Query("UPDATE local_txn SET attempts = attempts + 1, lastError = :error WHERE id IN (:ids)")
     suspend fun markFailed(ids: List<String>, error: String)
     @Query("DELETE FROM local_txn WHERE id = :id") suspend fun delete(id: String)
+    @Query("SELECT COUNT(*) FROM local_txn WHERE id = :id") suspend fun count(id: String): Int
     /** Payments captured from notifications in a time window (Samsung Wallet check). */
     @Query("SELECT COUNT(*) FROM local_txn WHERE origin = 'notif' AND createdAt BETWEEN :from AND :to")
     suspend fun createdBetween(from: Long, to: Long): Int
