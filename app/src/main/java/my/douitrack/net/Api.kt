@@ -72,13 +72,14 @@ class Api(private val token: () -> String) {
         }
     }
 
-    suspend fun updateTxn(id: String, category: String? = null, note: String? = null, amount: Double? = null, always: Boolean = false, source: String? = null): JSONObject {
+    suspend fun updateTxn(id: String, category: String? = null, note: String? = null, amount: Double? = null, always: Boolean = false, source: String? = null, merchant: String? = null): JSONObject {
         val body = JSONObject().apply {
             put("id", id)
             category?.let { put("category", it) }
             note?.let { put("note", it) }
             amount?.let { put("amount", it) }
             source?.let { put("source", it) }
+            merchant?.let { put("merchant", it) }
             put("always", always)
         }
         return JSONObject(call("PATCH", "update-txn", body.toString()))

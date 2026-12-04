@@ -1,4 +1,4 @@
-// PATCH (or POST) /update-txn  body: { id, category?, note?, amount?, source?, always?: boolean }
+// PATCH (or POST) /update-txn  body: { id, category?, note?, amount?, source?, merchant?, always?: boolean }
 // always=true → upsert a category_rule for this merchant and re-categorise its Misc/Unverified txns.
 // DELETE /update-txn?id=...  → delete a txn (e.g. a wrong manual entry).
 import { admin, authUser, json } from "../_shared/common.ts";
@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   // Android HttpURLConnection cannot send PATCH, so POST is accepted too.
   if (req.method !== "PATCH" && req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  let b: { id?: string; category?: string; note?: string | null; amount?: number; source?: string; always?: boolean };
+  let b: { id?: string; category?: string; note?: string | null; amount?: number; source?: string; merchant?: string; always?: boolean };
   try { b = await req.json(); } catch { return json({ error: "invalid json" }, 400); }
   if (!b.id) return json({ error: "id required" }, 400);
 
@@ -27,6 +27,7 @@ Deno.serve(async (req) => {
   if (b.note !== undefined) patch.note = b.note;
   if (typeof b.amount === "number" && Number.isFinite(b.amount)) patch.amount = Math.round(b.amount * 100) / 100;
   if (typeof b.source === "string" && b.source.trim()) patch.source = b.source.trim().slice(0, 40);   // "Paid with"
+  if (typeof b.merchant === "string" && b.merchant.trim()) patch.merchant = b.merchant.trim().slice(0, 80);
   if (Object.keys(patch).length === 0) return json({ error: "nothing to update" }, 400);
 
   const { data, error } = await db.from("txns").update(patch).eq("user_id", uid).eq("id", b.id).select("merchant").maybeSingle();

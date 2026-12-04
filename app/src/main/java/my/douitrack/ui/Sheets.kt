@@ -98,12 +98,18 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var cat by remember { mutableStateOf(t.category) }
     var paidWith by remember { mutableStateOf(t.source) }
+    var name by remember { mutableStateOf(t.merchant ?: "") }
+    var amountText by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", kotlin.math.abs(t.amount))) }
+    var editing by remember { mutableStateOf(false) }
     var always by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showRaw by remember { mutableStateOf(false) }
     val line = lineOf(cat)
+    val newAmount = amountText.toDoubleOrNull()?.takeIf { it > 0 && it < 10_000_000 }?.let { if (t.amount < 0) -it else it }
+    val nameChanged = name.trim().isNotEmpty() && name.trim() != (t.merchant ?: "")
+    val amountChanged = newAmount != null && kotlin.math.abs(newAmount - t.amount) > 0.004
 
     fun close() = scope.launch { state.hide(); onDismiss() }
 
@@ -120,6 +126,16 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                 Text(listOfNotNull(dayLabel(t.date), t.source, t.origin?.takeIf { it != "notif" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 t.note?.let { Spacer(Modifier.height(6.dp)); Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+                if (!t.isInstalment && !t.isSplit) TextButton(onClick = { editing = !editing }) {
+                    Text(if (editing) "Hide" else "Edit name & amount")
+                }
+            }
+            AnimatedVisibility(editing) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1.6f))
+                    OutlinedTextField(amountText, { v -> amountText = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text("RM") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                }
             }
             Spacer(Modifier.height(20.dp))
             Text("Category", style = MaterialTheme.typography.titleSmall)
@@ -191,17 +207,21 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                     Text(if (confirmDelete) "Confirm" else "Delete")
                 }
                 Button(
-                    enabled = !busy && (cat != t.category || always || paidWith != t.source),
+                    enabled = !busy && newAmount != null && (cat != t.category || always || paidWith != t.source || nameChanged || amountChanged),
                     onClick = {
                         busy = true
                         scope.launch {
                             try {
                                 val newSource = paidWith?.takeIf { it != t.source }
                                 val local = if (t.pending) Graph.db.txns().pending(500).firstOrNull { it.id == t.id } else null
-                                if (local != null) Graph.db.txns().upsert(local.copy(category = cat, source = newSource ?: local.source))
-                                else Graph.api.updateTxn(t.id, category = cat, always = always, source = newSource)
-                                if (always && t.merchant != null) {
-                                    Graph.db.rules().upsert(RuleEntity(t.merchant.lowercase().trim(), cat)); Graph.invalidateParser()
+                                val newName = name.trim().takeIf { nameChanged }
+                                val amt = newAmount?.takeIf { amountChanged }
+                                if (local != null) Graph.db.txns().upsert(local.copy(category = cat, source = newSource ?: local.source,
+                                    merchant = newName ?: local.merchant, amount = amt ?: local.amount))
+                                else Graph.api.updateTxn(t.id, category = cat, always = always, source = newSource, amount = amt, merchant = newName)
+                                val ruleName = newName ?: t.merchant
+                                if (always && ruleName != null) {
+                                    Graph.db.rules().upsert(RuleEntity(ruleName.lowercase().trim(), cat)); Graph.invalidateParser()
                                 }
                                 AppModel.changed(); close()
                             } catch (e: Exception) { err = friendlyError(e) }
