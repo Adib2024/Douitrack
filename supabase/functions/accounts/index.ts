@@ -6,6 +6,15 @@
 import { admin, authUser, json } from "../_shared/common.ts";
 
 const CARD_BILL = /master ?card|visa|credit card|kad kredit|amex|\bcc\b/i;
+/** Words that identify an account in a transfer description: its first name word, plus common aliases. */
+function aliases(a: { name: string }): string[] {
+  const n = a.name.toLowerCase();
+  const out = [n.replace(/['’]/g, "").split(/\s+/)[0]].filter((w) => w.length >= 3);
+  if (/touch|tng/.test(n)) out.push("touch n go", "touch 'n go", "tng", "touchngo");
+  if (/^gx/.test(n)) out.push("gxbank", "gx bank");
+  if (/public/.test(n)) out.push("public bank", "pbb");
+  return out;
+}
 const KINDS = new Set(["bank", "ewallet", "card", "cash"]);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -21,27 +30,43 @@ Deno.serve(async (req) => {
     const { data: txns, error: e2 } = await db.from("txns").select("amount, category, source, merchant, created_at")
       .eq("user_id", uid).gte("created_at", since);
     if (e2) return json({ error: e2.message }, 500);
-    const out = (accs ?? []).map((a) => {
-      const srcs = new Set((a.sources ?? []).map((s: string) => s.toLowerCase()));
-      let adj = 0;
-      // Card bill paid from another account ("payment to Maybank Master Card") lowers what you owe.
-      const bank = String(a.name).trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-      // Notifications can arrive a minute or two after you read your balance in the bank app (and that
-      // balance already includes them), so payments landing within 5 minutes of an update don't count.
-      const from = Date.parse(a.balance_at) + 5 * 60_000;
-      for (const t of txns ?? []) {
-        if (Date.parse(t.created_at) <= from) continue;
-        const m = String(t.merchant ?? "").toLowerCase();
-        if (a.kind === "card" && t.category === "Transfer - own" && bank.length >= 3 && m.includes(bank) && CARD_BILL.test(m)
-          && !srcs.has(String(t.source ?? "").toLowerCase())) { adj -= Number(t.amount); continue; }
-        if (!t.source || !srcs.has(String(t.source).toLowerCase())) continue;
-        const amt = Number(t.amount);
-        if (a.kind === "card") adj += t.category === "Income" ? -amt : amt;      // owed
-        else adj += t.category === "Income" ? amt : -amt;                         // money in the account
+    const lc = (x: unknown) => String(x ?? "").toLowerCase();
+    const fromOf = (a: any) => Date.parse(a.balance_at) + 5 * 60_000;
+    const ownerOf = (src: unknown) => (accs ?? []).find((a: any) => (a.sources ?? []).some((s: string) => lc(s) === lc(src)));
+    /** Where does an own transfer land? An account named in it (TNG reload, "to GXBank"), else your first other bank. */
+    const destOf = (t: any, from: any) => {
+      const m = lc(t.merchant);
+      if (CARD_BILL.test(m) || /tabung|booster|savings|simpanan/.test(m)) return null;   // card bills handled per card; Tabung stays in MAE
+      const named = (accs ?? []).find((a: any) => a !== from && a.kind !== "card" && aliases(a).some((w) => m.includes(w)));
+      if (named) return named;
+      if (!/\b(bin|binti|bt|a\/l|a\/p)\b/.test(m) && !/reload|top ?up/.test(m)) return null;
+      return (accs ?? []).find((a: any) => a !== from && a.kind === "bank") ?? null;
+    };
+    const adj = new Map<string, number>();
+    const add = (a: any, v: number) => adj.set(a.id, (adj.get(a.id) ?? 0) + v);
+    for (const t of txns ?? []) {
+      const at = Date.parse(t.created_at);
+      const amt = Number(t.amount);
+      const from = ownerOf(t.source);
+      if (from && at > fromOf(from)) {
+        if (from.kind === "card") add(from, t.category === "Income" ? -amt : amt);       // owed
+        else add(from, t.category === "Income" ? amt : -amt);                          // money in the account
       }
+      if (t.category !== "Transfer - own" || amt <= 0) continue;
+      // Card bill paid from another account ("payment to Maybank Master Card") lowers what you owe.
+      const m = lc(t.merchant);
+      const card = CARD_BILL.test(m) ? (accs ?? []).find((a: any) => a.kind === "card" && a !== from &&
+        aliases(a).some((w) => m.includes(w))) : null;
+      if (card) { if (at > fromOf(card)) add(card, -amt); continue; }
+      // Money moved between your own accounts arrives in the other one.
+      const to = destOf(t, from);
+      if (to && at > fromOf(to)) add(to, amt);
+    }
+    const out = (accs ?? []).map((a) => {
+      const d = adj.get(a.id) ?? 0;
       return { id: a.id, name: a.name, kind: a.kind, balance: Number(a.balance), balance_at: a.balance_at, sources: a.sources,
         card_limit: a.card_limit == null ? null : Number(a.card_limit), due_day: a.due_day, color: a.color,
-        current: r2(Number(a.balance) + adj), adjusted_by: r2(adj) };
+        current: r2(Number(a.balance) + d), adjusted_by: r2(d) };
     });
     const assets = r2(out.filter((a) => a.kind !== "card").reduce((s, a) => s + a.current, 0));
     const debt = r2(out.filter((a) => a.kind === "card").reduce((s, a) => s + a.current, 0));
