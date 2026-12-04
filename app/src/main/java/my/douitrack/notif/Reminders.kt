@@ -23,6 +23,7 @@ object Reminders {
     const val EXTRA_METHOD = "method"        // preselected "Paid with"
     private const val ID_WALLET = 1001
     private const val ID_EVENING = 1002
+    private const val ID_INSTALMENT = 1004
 
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
@@ -59,7 +60,7 @@ object Reminders {
         )
 
     @android.annotation.SuppressLint("MissingPermission") // checked by canPost()
-    private fun post(ctx: Context, id: Int, title: String, text: String, method: String) {
+    private fun post(ctx: Context, id: Int, title: String, text: String, method: String?) {
         if (!canPost(ctx)) return
         ensureChannel(ctx)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
@@ -67,7 +68,9 @@ object Reminders {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(addIntent(ctx, method, id))
+            .setContentIntent(if (method != null) addIntent(ctx, method, id) else PendingIntent.getActivity(
+                ctx, id, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
@@ -94,6 +97,11 @@ object Reminders {
             .build()
         NotificationManagerCompat.from(ctx).notify(ID_UPDATE, n)
     }
+
+    fun instalmentDue(ctx: Context, what: String, part: Int, parts: Int, amount: String) = post(
+        ctx, ID_INSTALMENT, "$what · part $part of $parts due tomorrow",
+        "$amount will be charged — make sure there's enough in your account.", null,
+    )
 
     fun walletNudge(ctx: Context) = post(
         ctx, ID_WALLET, "Paid with Samsung Wallet?",

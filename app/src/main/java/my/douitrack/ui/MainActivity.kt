@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -55,10 +56,11 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
     ACTIVITY("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
     INSIGHTS("Insights", Icons.Rounded.BarChart),
+    PLAN("Plan", Icons.Rounded.Savings),
     SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
-private enum class Sub { NONE, SOURCES, LOG, BUDGET, SCAN }
+private enum class Sub { NONE, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS }
 
 class MainActivity : FragmentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
@@ -98,7 +100,7 @@ class MainActivity : FragmentActivity() {
             if (!token.isNullOrBlank() && token.length in 20..512) {
                 if (token != Graph.prefs.token) {
                     // A different person: never show the previous person's saved data.
-                    MonthRepo.clear(); Graph.prefs.cachedSummary = null
+                    MonthRepo.clear(); Graph.prefs.cachedSummary = null; Graph.prefs.cachedPlan = null
                 }
                 Graph.prefs.token = token
                 my.douitrack.work.UploadWorker.enqueue(this)
@@ -153,6 +155,8 @@ class MainActivity : FragmentActivity() {
                 var sub by rememberSaveable { mutableStateOf(Sub.NONE) }
                 var activityFilter by rememberSaveable { mutableStateOf<String?>(null) }
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
+                var openPlan by remember { mutableStateOf<String?>(null) }
+                var itemDraft by remember { mutableStateOf<TxnRow?>(null) }
                 var adding by rememberSaveable { mutableStateOf(false) }
                 var addMethod by rememberSaveable { mutableStateOf("Cash") }
                 val shared = scanUris.value
@@ -222,19 +226,24 @@ class MainActivity : FragmentActivity() {
                             Sub.SOURCES -> PaymentAppsScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.BUDGET -> BudgetScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = { scanUris.value = null; sub = Sub.NONE })
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it })
-                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET })
+                                Tab.PLAN -> PlanScreen(pad, itemDraft, onDraftUsed = { itemDraft = null })
+                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS })
                             }
                         }
                     }
                 }
 
-                openTxn?.let { TxnSheet(it, onDismiss = { openTxn = null }) }
+                openTxn?.let { TxnSheet(it, onDismiss = { openTxn = null },
+                    onTrackItem = { t -> itemDraft = t; sub = Sub.NONE; tab = Tab.PLAN },
+                    onOpenPlan = { id -> openPlan = id }) }
+                openPlan?.let { InstalmentSheet(it, onDismiss = { openPlan = null }) }
                 if (adding) AddSheet(onDismiss = { adding = false }, initialMethod = addMethod, onScan = {
                     adding = false
                     pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

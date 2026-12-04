@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
     db.from("user_categories").select("category, line, is_custom").eq("user_id", uid),
     db.from("category_rules").select("keyword, category").eq("user_id", uid).order("keyword"),
     db.from("txns").select("date, amount, category").eq("user_id", uid).gte("date", from).lt("date", nextMonth),
-    db.from("txns").select("*").eq("user_id", uid).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(20),
+    db.from("txns").select("*").eq("user_id", uid).lte("date", today).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(20),
     db.from("users").select("monthly_income").eq("id", uid).maybeSingle(),
   ]);
   for (const r of [budgets, cats, rules, txns, recent, user]) if (r.error) return json({ error: r.error.message }, 500);

@@ -91,11 +91,14 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
 
 /** Animated budget bar: teal → amber at 85 % → red when over. Optional pace marker. */
 @Composable
-fun BudgetBar(fraction: Double, modifier: Modifier = Modifier, height: Dp = 8.dp, pace: Float? = null, onBrand: Boolean = false) {
+/** [progress] = a "good when full" bar (saved, paid off): always the accent colour, never amber/red. */
+fun BudgetBar(fraction: Double, modifier: Modifier = Modifier, height: Dp = 8.dp, pace: Float? = null, onBrand: Boolean = false, progress: Boolean = false, tint: Color? = null) {
     val anim by animateFloatAsState(fraction.toFloat().coerceIn(0f, 1f), tween(700), label = "bar")
     val sem = LocalSemantic.current
     val color = when {
         onBrand -> Color.White
+        tint != null -> tint
+        progress -> MaterialTheme.colorScheme.primary
         fraction >= 1.0 -> MaterialTheme.colorScheme.error
         fraction >= 0.85 -> sem.warning
         else -> MaterialTheme.colorScheme.primary
@@ -124,6 +127,7 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
             Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val meta = buildList {
                 if (t.pending) add("Waiting to sync")
+                if (t.upcoming) add("Upcoming")
                 t.original?.let { add(it) }
                 add(t.category)
                 if (showDate) add(dayLabel(t.date))
@@ -136,6 +140,11 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
                 t.source?.let { Spacer(Modifier.width(6.dp)); SourceChip(it) }
+                if (t.isInstalment) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("Part ${t.part} of ${t.parts}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1,
+                        modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
+                }
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -149,7 +158,8 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
                     else -> MaterialTheme.colorScheme.onSurface
                 },
             )
-            if (t.pending) Icon(Icons.Rounded.CloudUpload, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (t.isInstalment && t.planTotal != null) Text("of ${rm(t.planTotal)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (t.pending) Icon(Icons.Rounded.CloudUpload, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (!t.counted && !t.isIncome) Text("not counted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

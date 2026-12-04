@@ -9,5 +9,9 @@ verify_jwt = false
 verify_jwt = false
 [functions.budget]
 verify_jwt = false
+[functions.instalment]
+verify_jwt = false
+[functions.plan]
+verify_jwt = false
 [functions.summary]
 verify_jwt = false

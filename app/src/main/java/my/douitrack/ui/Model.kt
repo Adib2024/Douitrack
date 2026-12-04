@@ -24,7 +24,10 @@ data class TxnRow(
     val id: String, val date: String, val amount: Double, val merchant: String?, val category: String,
     val source: String?, val note: String?, val origin: String?, val raw: String? = null, val pending: Boolean = false,
     val currency: String? = null, val foreignAmount: Double? = null,
+    val planId: String? = null, val part: Int? = null, val parts: Int? = null, val planTotal: Double? = null,
 ) {
+    val isInstalment get() = planId != null && parts != null
+    val upcoming get() = date > today().toString()
     /** "USD 21.60" for foreign card spend, else null. */
     val original: String? get() = if (currency != null && currency != "MYR" && foreignAmount != null)
         String.format(Locale.US, "%s %,.2f", currency, kotlin.math.abs(foreignAmount)) else null
@@ -78,6 +81,10 @@ fun txnFromJson(o: JSONObject) = TxnRow(
     merchant = o.str("merchant"), category = o.getString("category"), source = o.str("source"),
     note = o.str("note"), origin = o.str("origin"), raw = o.str("raw"),
     currency = o.str("currency"), foreignAmount = if (o.has("foreign_amount") && !o.isNull("foreign_amount")) o.getDouble("foreign_amount") else null,
+    planId = o.str("plan_id"),
+    part = if (o.has("part") && !o.isNull("part")) o.getInt("part") else null,
+    parts = if (o.has("parts") && !o.isNull("parts")) o.getInt("parts") else null,
+    planTotal = if (o.has("plan_total") && !o.isNull("plan_total")) o.getDouble("plan_total") else null,
 )
 
 fun LocalTxn.toRow() = TxnRow(id, date, amount, merchant, category, source, note, origin, raw, pending = true,

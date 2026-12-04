@@ -48,9 +48,18 @@ class WalletCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
 /** 9 pm daily: "Today: RM X tracked … anything paid by Samsung Wallet QR or cash?" */
 class EveningWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        if (!Graph.prefs.eveningReminder) return Result.success()
         val now = LocalDateTime.now(NotificationParser.MY_ZONE)
         if (now.hour < 19) return Result.success() // periodic drift guard: only in the evening
+        // Instalment parts due tomorrow (SPayLater, Atome…) — independent of the check-in switch.
+        runCatching {
+            val tomorrow = now.toLocalDate().plusDays(1).toString()
+            my.douitrack.ui.loadPlans().forEach { p ->
+                p.parts.firstOrNull { it.date == tomorrow }?.let { part ->
+                    Reminders.instalmentDue(applicationContext, p.merchant ?: p.category, part.part, p.count, String.format(Locale.US, "RM %,.2f", part.amount))
+                }
+            }
+        }
+        if (!Graph.prefs.eveningReminder) return Result.success()
         val today = now.toLocalDate().toString()
         // Prefer the server's numbers; fall back to the cached summary when offline.
         val json = runCatching { Graph.refreshSummary() }.getOrNull()

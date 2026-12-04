@@ -99,6 +99,10 @@ class Prefs(context: Context) {
         get() = plain.getBoolean("weekly_summary", true)
         set(v) = plain.edit().putBoolean("weekly_summary", v).apply()
 
+    var cachedPlan: String?
+        get() = plain.getString("plan", null)
+        set(v) = plain.edit().putString("plan", v).apply()
+
     var themeMode: String
         get() = plain.getString("theme_mode", "system") ?: "system"
         set(v) = plain.edit().putString("theme_mode", v).apply()

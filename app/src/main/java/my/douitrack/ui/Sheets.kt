@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,7 +87,8 @@ private fun CategoryGrid(selected: String, onSelect: (String) -> Unit) {
 /** Transaction detail + re-categorise. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
+fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? = null, onOpenPlan: ((String) -> Unit)? = null) {
+    var splitting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var cat by remember { mutableStateOf(t.category) }
@@ -137,6 +140,17 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small).padding(12.dp))
                 }
             }
+            // Extra actions: instalments, track as item
+            if (!t.isIncome && t.amount > 0) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (t.isInstalment && onOpenPlan != null) OutlinedButton(onClick = { onOpenPlan(t.planId!!); onDismiss() }) {
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Part ${t.part} of ${t.parts}")
+                } else if (!t.isInstalment) OutlinedButton(onClick = { splitting = true }) {
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pay in instalments")
+                }
+                if (onTrackItem != null) OutlinedButton(onClick = { onTrackItem(t); onDismiss() }) {
+                    Icon(Icons.Rounded.Inventory2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Track as item")
+                }
+            }
             err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,6 +191,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
         }
     }
+    if (splitting) SplitInstalmentsDialog(t, onDismiss = { splitting = false }, onDone = { splitting = false; close() })
 }
 
 /** Manual entry, mostly cash. */

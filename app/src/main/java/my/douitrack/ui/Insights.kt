@@ -27,7 +27,7 @@ data class InsightsData(
 
 /** Pure function: everything the Insights tab shows, derived from the month's transactions. */
 fun buildInsights(month: YearMonth, rows: List<TxnRow>, previous: List<TxnRow>?, monthlyBudget: Double): InsightsData {
-    val counted = rows.filter { it.counted }
+    val counted = rows.filter { it.counted && it.date <= today().toString() }
     val byDate = counted.groupBy { runCatching { LocalDate.parse(it.date) }.getOrNull() }
     val t = today()
     val isCurrent = month == YearMonth.from(t)
