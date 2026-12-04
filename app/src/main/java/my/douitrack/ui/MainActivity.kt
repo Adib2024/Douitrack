@@ -71,6 +71,19 @@ class MainActivity : FragmentActivity() {
     private val openWeekly = mutableStateOf(false)
     /** Images shared to Douitrack (or picked) to read payments from. */
     private val scanUris = mutableStateOf<List<Uri>?>(null)
+    /** Token from a setup link that would replace a different saved one — waits for the user to confirm. */
+    private val pendingToken = mutableStateOf<String?>(null)
+
+    private fun applyToken(token: String) {
+        if (token != Graph.prefs.token) {
+            // A different person: never show the previous person's saved data.
+            MonthRepo.clear(); Graph.prefs.cachedSummary = null; Graph.prefs.cachedPlan = null
+        }
+        Graph.prefs.token = token
+        my.douitrack.work.UploadWorker.enqueue(this)
+        AppModel.changed()
+        android.widget.Toast.makeText(this, "Connected ✓", android.widget.Toast.LENGTH_LONG).show()
+    }
     /** App lock: true while the lock screen is showing. */
     private val locked = mutableStateOf(false)
     private var stoppedAt = 0L
@@ -101,13 +114,9 @@ class MainActivity : FragmentActivity() {
         if (intent?.data?.scheme == "douitrack" && intent.data?.host == "setup") {
             val token = intent.getStringExtra("token") ?: intent.data?.getQueryParameter("t")
             if (!token.isNullOrBlank() && token.length in 20..512) {
-                if (token != Graph.prefs.token) {
-                    // A different person: never show the previous person's saved data.
-                    MonthRepo.clear(); Graph.prefs.cachedSummary = null; Graph.prefs.cachedPlan = null
-                }
-                Graph.prefs.token = token
-                my.douitrack.work.UploadWorker.enqueue(this)
-                android.widget.Toast.makeText(this, "Connected ✓", android.widget.Toast.LENGTH_LONG).show()
+                // Any app or web page can open this link, so never swap an existing account without asking.
+                if (Graph.prefs.token.isBlank()) applyToken(token)
+                else if (token != Graph.prefs.token) pendingToken.value = token
             }
             intent.data = null
         }
@@ -271,6 +280,15 @@ class MainActivity : FragmentActivity() {
                     onTrackItem = { t -> itemDraft = t; sub = Sub.NONE; tab = Tab.PLAN },
                     onOpenPlan = { id -> openPlan = id }) }
                 openPlan?.let { InstalmentSheet(it, onDismiss = { openPlan = null }) }
+                pendingToken.value?.let { t ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { pendingToken.value = null },
+                        title = { Text("Switch to another account?") },
+                        text = { Text("A setup link wants to connect Douitrack to a different account. Your payments would then be saved there instead. Only continue if you opened this link yourself to set up this phone.") },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { pendingToken.value = null; applyToken(t) }) { Text("Switch") } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { pendingToken.value = null }) { Text("Keep current") } },
+                    )
+                }
                 if (adding) AddSheet(onDismiss = { adding = false }, initialMethod = addMethod, onScan = {
                     adding = false
                     pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
