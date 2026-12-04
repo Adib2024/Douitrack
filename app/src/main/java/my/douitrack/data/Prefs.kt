@@ -89,6 +89,11 @@ class Prefs(context: Context) {
         get() = plain.getBoolean("budget_setup_dismissed", false)
         set(v) = plain.edit().putBoolean("budget_setup_dismissed", v).apply()
 
+    /** Payment apps were picked in onboarding / Settings (grid picker). */
+    var appsChosen: Boolean
+        get() = plain.getBoolean("apps_chosen", false)
+        set(v) = plain.edit().putBoolean("apps_chosen", v).apply()
+
     var lastNotifiedUpdate: String?
         get() = plain.getString("last_notified_update", null)
         set(v) = plain.edit().putString("last_notified_update", v).apply()

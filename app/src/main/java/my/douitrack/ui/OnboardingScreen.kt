@@ -51,6 +51,25 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val linked = rememberOnResume { Graph.prefs.token.isNotEmpty() }
     val hasToken = linked || tokenSaved
     var name by remember { mutableStateOf(Graph.prefs.ownNames.joinToString(", ")) }
+    var picking by remember { mutableStateOf(false) }
+    var appsChosen by remember { mutableStateOf(Graph.prefs.appsChosen) }
+
+    if (picking) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            PaymentAppsPicker(
+                onSaved = { Graph.prefs.appsChosen = true; appsChosen = true; picking = false },
+                modifier = Modifier.safeDrawingPadding(),
+                header = {
+                    Column(Modifier.padding(bottom = 4.dp)) {
+                        Text("Which apps do you pay with?", style = MaterialTheme.typography.headlineMedium)
+                        Text("We found these on your phone. Tick the ones you use for money.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+            )
+        }
+        return
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
@@ -82,7 +101,10 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Step(2, "Connect", if (hasToken) "Connected through your setup link." else "Open the setup link you were sent, or paste your token.", hasToken) {
                     if (!hasToken) TokenField { tokenSaved = Graph.prefs.token.isNotEmpty() }
                 }
-                Step(3, "Your name (optional)", "As your bank shows it, e.g. MUHAMMAD ALI BIN ABU. Money you send to yourself won't count as spending.", name.isNotBlank()) {
+                Step(3, "Your banks & e-wallets", if (appsChosen) "${Graph.prefs.sources.count { it.enabled }} apps will be tracked." else "Pick the apps you pay with — we'll find them on your phone.", appsChosen) {
+                    OutlinedButton(onClick = { picking = true }) { Text(if (appsChosen) "Change" else "Choose apps") }
+                }
+                Step(4, "Your name (optional)", "As your bank shows it, e.g. MUHAMMAD ALI BIN ABU. Money you send to yourself won't count as spending.", name.isNotBlank()) {
                     androidx.compose.material3.OutlinedTextField(
                         value = name, onValueChange = { name = it }, singleLine = true,
                         placeholder = { Text("Full name") }, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(),

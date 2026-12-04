@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                 ) { pad ->
                     AnimatedContent(targetState = sub to tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { (s, t) ->
                         when (s) {
-                            Sub.SOURCES -> SourcesScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.SOURCES -> PaymentAppsScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.BUDGET -> BudgetScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.NONE -> when (t) {
