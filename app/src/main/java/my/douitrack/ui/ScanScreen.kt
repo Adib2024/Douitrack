@@ -80,9 +80,11 @@ private suspend fun recognise(ctx: Context, uri: Uri): List<OcrLine> = suspendCa
 }
 
 /** One payment found on the screenshot, with what we'll do with it. */
-private class Found(val s: ScannedTxn, category: String, val already: Boolean, val skipReason: String?) {
+private class Found(val s: ScannedTxn, category: String, val already: Boolean, val skipReason: String?, val attachTo: TxnRow? = null) {
     var category by mutableStateOf(category)
     var checked by mutableStateOf(!already && skipReason == null)
+    /** What goes in the note: "Restoran X: Roti canai ×2 3.00, Teh tarik 2.80". */
+    val receiptNote get() = s.itemsNote?.let { "${s.merchant}: $it" } ?: "Receipt: ${s.merchant}"
     val id get() = "scan-" + NotificationParser.dedupeId("scan", if (s.income) s.amount else -s.amount, s.merchant, s.date.toString())
 }
 
@@ -98,6 +100,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
     val found = remember { mutableStateListOf<Found>() }
     var status by remember { mutableStateOf<String?>("Reading ${uris.size} image${if (uris.size == 1) "" else "s"}…") }
     var picking by remember { mutableStateOf<Found?>(null) }
+    var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(uris) {
         try {
@@ -111,6 +114,17 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                 Graph.db.txns().pending(500).map { it.toRow() }
             found.clear()
             scanned.forEach { s ->
+                if (s.isReceipt) {
+                    // Paid by card/QR? The bank notification already made the payment — add the items to it instead.
+                    val match = existing.filter { e ->
+                        e.amount > 0 && !e.isIncome && kotlin.math.abs(e.amount - s.amount) < 0.005 &&
+                            runCatching { kotlin.math.abs(java.time.LocalDate.parse(e.date).toEpochDay() - s.date.toEpochDay()) <= 1 }.getOrDefault(false)
+                    }.minByOrNull { if (it.date == s.date.toString()) 0 else 1 }
+                    val cat = match?.category ?: rules.match(s.merchant) ?: rules.match(s.items.joinToString(" ")) ?: Categories.MISC
+                    val done = match?.note?.contains(s.itemsNote ?: "\u0000") == true
+                    found += Found(s, cat, already = done, skipReason = null, attachTo = match)
+                    return@forEach
+                }
                 val already = existing.any { e -> e.date == s.date.toString() && kotlin.math.abs(kotlin.math.abs(e.amount) - s.amount) < 0.005 }
                 val m = s.merchant
                 val ownName = own.any { it.isNotBlank() && m.lowercase().contains(it) }
@@ -124,17 +138,17 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                 }
                 found += Found(s, cat, already, skip)
             }
-            status = if (scanned.isEmpty()) "No payments found on this image. Try a clearer screenshot of your bank's transaction history, or a receipt." else null
+            status = if (scanned.isEmpty()) "Couldn't find a total on this image. Try again with the whole receipt flat and in good light, or a screenshot of your bank's transaction history." else null
         } catch (e: Exception) {
             status = "Couldn't read the image: ${e.message ?: "unknown error"}"
         }
     }
 
     val toAdd = found.filter { it.checked }
-    val spend = toAdd.filter { !it.s.income }.sumOf { it.s.amount }
+    val spend = toAdd.filter { !it.s.income && it.attachTo == null }.sumOf { it.s.amount }
 
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
-        Column(Modifier.padding(horizontal = 8.dp)) { SubScreenHeader("Add from screenshot", onDone) }
+        Column(Modifier.padding(horizontal = 8.dp)) { SubScreenHeader(if (found.isNotEmpty() && found.all { it.s.isReceipt }) "Scan receipt" else "Add from screenshot", onDone) }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 SurfaceCard {
@@ -156,7 +170,28 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
             }
             status?.let { s -> item { Text(s, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) } }
 
-            val fresh = found.filter { !it.already && it.skipReason == null }
+            val attach = found.filter { it.attachTo != null && !it.already }
+            if (attach.isNotEmpty()) {
+                item { Text("ALREADY TRACKED — ADD THE ITEMS TO IT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
+                items(attach) { f ->
+                    val t = f.attachTo!!
+                    SurfaceCard {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                            Checkbox(checked = f.checked, onCheckedChange = { f.checked = it })
+                            Column(Modifier.weight(1f).padding(top = 10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(rm(t.amount), style = Money.Medium)
+                                }
+                                Text("${dayLabel(t.date)}${t.source?.let { " · $it" } ?: ""} · matches this receipt",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Note: ${f.receiptNote}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            val fresh = found.filter { !it.already && it.skipReason == null && it.attachTo == null }
             val skipped = found.filter { it.already || it.skipReason != null }
             if (fresh.isNotEmpty()) {
                 item { Text("NEW — NOT IN DOUITRACK YET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
@@ -171,6 +206,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                                     Text(f.s.merchant, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${dayLabel(f.s.date.toString())} · ${f.category}", style = MaterialTheme.typography.bodySmall,
                                         color = if (f.category == Categories.UNVERIFIED || f.category == Categories.MISC) LocalSemantic.current.warning else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    f.s.itemsNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                                 }
                                 Text((if (f.s.income) "+" else "") + rm(f.s.amount), style = Money.Medium,
                                     color = if (f.s.income) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
@@ -190,7 +226,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(f.s.merchant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (f.already) "${dayLabel(f.s.date.toString())} · already tracked" else f.skipReason.orEmpty(),
+                                Text(if (f.already) "${dayLabel(f.s.date.toString())} · already tracked${if (f.attachTo != null) " with these items" else ""}" else f.skipReason.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(rm(f.s.amount), style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,21 +236,40 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
             }
         }
         Button(
-            enabled = toAdd.isNotEmpty(),
+            enabled = toAdd.isNotEmpty() && !busy,
             onClick = {
                 scope.launch {
-                    toAdd.forEach { f ->
-                        Graph.db.txns().upsert(LocalTxn(
-                            id = f.id, date = f.s.date.toString(), amount = f.s.amount, merchant = f.s.merchant,
-                            category = f.category, source = if (f.s.isQr) "MAE QR" else "Screenshot",
-                            note = "Added from screenshot", origin = "scan", raw = f.s.description,
-                        ))
-                    }
-                    UploadWorker.enqueue(Graph.app); AppModel.changed(); onDone()
+                    busy = true
+                    try {
+                        toAdd.forEach { f ->
+                            val t = f.attachTo
+                            if (t != null) {
+                                val note = listOfNotNull(t.note?.takeIf { it.isNotBlank() }, f.receiptNote).joinToString(" · ").take(500)
+                                val local = if (t.pending) Graph.db.txns().pending(500).firstOrNull { it.id == t.id } else null
+                                if (local != null) Graph.db.txns().upsert(local.copy(note = note))
+                                else Graph.api.updateTxn(t.id, note = note)
+                            } else Graph.db.txns().upsert(LocalTxn(
+                                id = f.id, date = f.s.date.toString(), amount = f.s.amount, merchant = f.s.merchant,
+                                category = f.category,
+                                source = if (f.s.isReceipt) "Cash" else if (f.s.isQr) "MAE QR" else "Screenshot",
+                                note = if (f.s.isReceipt) f.s.itemsNote ?: "From receipt" else "Added from screenshot",
+                                origin = "scan", raw = if (f.s.isReceipt) null else f.s.description,
+                            ))
+                        }
+                        UploadWorker.enqueue(Graph.app); AppModel.changed(); onDone()
+                    } catch (e: Exception) { status = friendlyError(e) }
+                    busy = false
                 }
             },
             modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
-        ) { Text(if (toAdd.isEmpty()) "Nothing to add" else "Add ${toAdd.size} payment${if (toAdd.size == 1) "" else "s"}" + if (spend > 0) " · ${rm(spend)}" else "") }
+        ) {
+            val newOnes = toAdd.count { it.attachTo == null }; val notes = toAdd.size - newOnes
+            Text(when {
+                toAdd.isEmpty() -> "Nothing to add"
+                newOnes == 0 -> "Add items to the payment"
+                else -> "Add $newOnes payment${if (newOnes == 1) "" else "s"}" + (if (spend > 0) " · ${rm(spend)}" else "") + (if (notes > 0) " + items" else "")
+            })
+        }
     }
 
     picking?.let { f ->

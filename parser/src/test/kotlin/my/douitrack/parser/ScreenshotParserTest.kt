@@ -65,6 +65,52 @@ class ScreenshotParserTest {
         assertEquals(LocalDate.of(2026, 12, 3), r[0].date)
     }
 
+    /** Long receipt photo: many priced lines, subtotal, SST, rounding, cash and change. */
+    @Test fun longReceipt() {
+        var y = 40
+        val l = ArrayList<OcrLine>()
+        fun left(t: String) { l += OcrLine(t, 60, y, 60 + t.length * 18, y + 30) }
+        fun row(name: String, price: String) { left(name); l += OcrLine(price, 600, y + 2, 700, y + 30); y += 44 }
+        left("TAX INVOICE"); y += 44
+        left("RESTORAN SRI MELAKA MAJU (SA0123456-X)"); y += 44
+        left("No 12, Jalan SS2/24, Petaling Jaya"); y += 44
+        left("Date: 04-12-2026  Time: 12:41"); y += 44
+        left("Table: 7   Cashier: Ali"); y += 60
+        row("2 x Roti canai", "3.00")
+        row("Nasi lemak ayam", "11.50")
+        row("Teh tarik", "2.80")
+        row("Milo ais 2 x 3.50", "7.00")
+        y += 20
+        row("Subtotal", "24.30")
+        row("SST 6%", "1.46")
+        row("Rounding Adj", "-0.01")
+        row("TOTAL", "25.75")
+        row("CASH", "50.00")
+        row("CHANGE", "24.25")
+        val r = ScreenshotParser.parse(l, today)
+        assertEquals(1, r.size)
+        val t = r[0]
+        assertTrue(t.isReceipt)
+        assertEquals(25.75, t.amount, 0.001)
+        assertEquals("RESTORAN SRI MELAKA MAJU", t.merchant)
+        assertEquals(LocalDate.of(2026, 12, 4), t.date)
+        assertEquals(listOf("Roti canai ×2 3.00", "Nasi lemak ayam 11.50", "Teh tarik 2.80", "Milo ais ×2 7.00"), t.items)
+        assertEquals("Roti canai ×2 3.00, Nasi lemak ayam 11.50, Teh tarik 2.80, Milo ais ×2 7.00", t.itemsNote)
+    }
+
+    @Test fun receiptGrandTotalAndNamedDate() {
+        val r = ScreenshotParser.parse(listOf(
+            OcrLine("99 SPEEDMART", 100, 40, 500, 80),
+            OcrLine("2 Dec 2026 18:22", 100, 90, 500, 120),
+            OcrLine("MAGGI KARI 5S 7.20", 100, 200, 700, 230),
+            OcrLine("TOTAL EXCL SST RM 7.20", 100, 300, 700, 330),
+            OcrLine("GRAND TOTAL RM 7.20", 100, 340, 700, 370),
+        ), today)
+        assertEquals(7.20, r[0].amount, 0.001)
+        assertEquals(LocalDate.of(2026, 12, 2), r[0].date)
+        assertEquals(listOf("MAGGI KARI 5S 7.20"), r[0].items)
+    }
+
     @Test fun dateHeaders() {
         assertEquals(today, ScreenshotParser.parseDateHeader("Today", today))
         assertEquals(LocalDate.of(2026, 12, 2), ScreenshotParser.parseDateHeader("2 Dec 2026", today))

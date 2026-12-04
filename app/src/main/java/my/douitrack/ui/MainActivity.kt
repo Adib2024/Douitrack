@@ -169,6 +169,12 @@ class MainActivity : FragmentActivity() {
                 val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
                     if (uris.isNotEmpty()) scanUris.value = uris
                 }
+                // Camera: photo goes to app cache (never the gallery), then the same scanner reads it.
+                var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+                val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+                    val u = photoUri
+                    if (ok && u != null) scanUris.value = listOf(u)
+                }
                 val goWeekly = openWeekly.value
                 LaunchedEffect(goWeekly) { if (goWeekly) { sub = Sub.WEEKLY; openWeekly.value = false } }
                 val goHome = openHome.value
@@ -255,6 +261,13 @@ class MainActivity : FragmentActivity() {
                 if (adding) AddSheet(onDismiss = { adding = false }, initialMethod = addMethod, onScan = {
                     adding = false
                     pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }, onCamera = {
+                    adding = false
+                    val dir = java.io.File(cacheDir, "receipts").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                    val f = java.io.File(dir, "receipt-${System.currentTimeMillis()}.jpg")
+                    val u = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.updates", f)
+                    photoUri = u
+                    runCatching { takePhoto.launch(u) }
                 })
             }
         }

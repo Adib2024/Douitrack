@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -205,7 +206,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
 /** Manual entry, mostly cash. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() -> Unit)? = null) {
+fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() -> Unit)? = null, onCamera: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var amount by remember { mutableStateOf("") }
@@ -221,9 +222,12 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Add expense", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (onScan != null) OutlinedButton(onClick = onScan) {
+            Text("Add expense", style = MaterialTheme.typography.titleLarge)
+            if (onScan != null || onCamera != null) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onCamera != null) Button(onClick = onCamera, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Scan receipt")
+                }
+                if (onScan != null) OutlinedButton(onClick = onScan, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("From screenshot")
                 }
             }

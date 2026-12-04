@@ -3,6 +3,7 @@ package my.douitrack.parser
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 /** One line of recognised text with its position on the screenshot (pixels). */
 data class OcrLine(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int) {
@@ -11,7 +12,14 @@ data class OcrLine(val text: String, val left: Int, val top: Int, val right: Int
 }
 
 /** A payment read from a screenshot. amount > 0; [income] true for money in. */
-data class ScannedTxn(val date: LocalDate, val amount: Double, val income: Boolean, val description: String) {
+data class ScannedTxn(
+    val date: LocalDate, val amount: Double, val income: Boolean, val description: String,
+    /** Receipt line items, e.g. "Teh tarik 2.80" (empty for bank history rows). */
+    val items: List<String> = emptyList(),
+    val isReceipt: Boolean = false,
+) {
+    /** Note for the payment: "Nasi kandar ayam 12.50, Teh tarik 2.80". */
+    val itemsNote: String? get() = items.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { if (it.length > 300) it.take(297) + "…" else it }
     /** Cleaned-up name: "DUITNOW QR POUHASIKIN *2070741175" -> "POUHASIKIN". */
     val merchant: String get() = ScreenshotParser.cleanDescription(description)
     val isQr: Boolean get() = description.contains("QR", ignoreCase = true)
@@ -27,7 +35,7 @@ object ScreenshotParser {
     private val ANY_AMOUNT = Regex("RM\\s?([\\d,]+\\.\\d{2})", RegexOption.IGNORE_CASE)
     private val DATE_FMT = listOf("d MMM yyyy", "d MMMM yyyy", "dd MMM yyyy", "d/M/yyyy", "dd/MM/yyyy")
         .map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
-    private val TOTAL = Regex("\\b(total|jumlah|grand total|amount due|amount paid|net total)\\b", RegexOption.IGNORE_CASE)
+    internal fun totalKind(text: String) = Receipts.totalKind(text)
     private val NOISE = Regex("^(transactions?|transaction history|today|yesterday|filter|search|income|expense|balance)$", RegexOption.IGNORE_CASE)
 
     fun parseDateHeader(text: String, today: LocalDate): LocalDate? {
@@ -42,8 +50,10 @@ object ScreenshotParser {
     fun parse(lines: List<OcrLine>, today: LocalDate): List<ScannedTxn> {
         val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.top }
         val amounts = sorted.mapNotNull { l -> AMOUNT.find(l.text.trim())?.let { l to it } }
-        val looksLikeReceipt = amounts.size < 2 && sorted.any { TOTAL.containsMatchIn(it.text) }
-        if (amounts.isEmpty() || looksLikeReceipt) return listOfNotNull(receipt(sorted, today))
+        // A history screen has signed amounts ("-RM 9.00"); a receipt has a TOTAL line and doesn't.
+        val signed = amounts.any { it.second.groupValues[1].isNotEmpty() }
+        val looksLikeReceipt = !signed && sorted.any { totalKind(it.text) != null }
+        if (amounts.isEmpty() || looksLikeReceipt) return listOfNotNull(Receipts.parse(sorted, today))
 
         val headers = sorted.mapNotNull { l -> parseDateHeader(l.text, today)?.let { l to it } }
         val used = HashSet<OcrLine>()
@@ -68,30 +78,6 @@ object ScreenshotParser {
             if (description.isNotBlank()) out += ScannedTxn(date, value, income = m.groupValues[1].isEmpty(), description = description)
         }
         return out
-    }
-
-    /** Receipt: the amount on the TOTAL line (else the largest), shop = first meaningful line. */
-    private fun receipt(lines: List<OcrLine>, today: LocalDate): ScannedTxn? {
-        val total = lines.firstOrNull { TOTAL.containsMatchIn(it.text) && ANY_AMOUNT.containsMatchIn(it.text) }
-            ?.let { ANY_AMOUNT.find(it.text) }
-            ?: lines.firstOrNull { TOTAL.containsMatchIn(it.text) }?.let { t ->
-                // amount on the same row, to the right
-                lines.filter { it != t && kotlin.math.abs(it.centerY - t.centerY) < t.height && it.left > t.left }
-                    .firstNotNullOfOrNull { ANY_AMOUNT.find(it.text) ?: Regex("([\\d,]+\\.\\d{2})").find(it.text) }
-            }
-            ?: lines.mapNotNull { ANY_AMOUNT.find(it.text) }.maxByOrNull { it.groupValues[1].replace(",", "").toDouble() }
-            ?: return null
-        val value = total.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
-        val shop = lines.firstOrNull { it.text.trim().length >= 3 && !ANY_AMOUNT.containsMatchIn(it.text) && it.text.any { c -> c.isLetter() } }
-            ?.text?.trim() ?: "Receipt"
-        val date = lines.firstNotNullOfOrNull { l ->
-            Regex("(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})").find(l.text)?.value?.let { d ->
-                listOf("d/M/yyyy", "d-M-yyyy", "d/M/yy", "d-M-yy").firstNotNullOfOrNull { p ->
-                    runCatching { LocalDate.parse(d, DateTimeFormatter.ofPattern(p)) }.getOrNull()
-                }
-            }
-        } ?: today
-        return ScannedTxn(date, value, income = false, description = shop)
     }
 
     private val PREFIXES = Regex("^(duitnow\\s*qr\\s*-?|duitnow\\s*-?|mbb\\s*ct\\s*-?|ibg\\s*-?|fund transfer|transfer to|qr\\s*payment)\\s*", RegexOption.IGNORE_CASE)
