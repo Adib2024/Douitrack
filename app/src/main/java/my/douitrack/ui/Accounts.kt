@@ -102,6 +102,10 @@ private fun cardStyle(a: Account): Pair<Brush, Color> {
     }
 }
 
+/** "RM 1,320.00" / "−RM 76.00" — plain signs (rm() shows negatives as refunds). */
+private fun money(v: Double) = (if (v < -0.004) "−" else "") + rm(kotlin.math.abs(v))
+private fun moneyShort(v: Double) = (if (v < -0.004) "−" else "") + rmShort(kotlin.math.abs(v))
+
 private val dueFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private const val PEEK = 64
 private const val CARD_H = 196
@@ -116,11 +120,11 @@ fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Net worth", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(rm(data.net).let { if (data.net < 0) "−$it" else it }, style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f))
+                    Text(money(data.net), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f))
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("You have ${rmShort(data.assets)}", style = Money.Small, color = sem.success)
-                    Text("You owe ${rmShort(data.debt)}", style = Money.Small, color = MaterialTheme.colorScheme.error)
+                    Text("You have ${moneyShort(data.assets)}", style = Money.Small, color = sem.success)
+                    Text("You owe ${moneyShort(data.debt)}", style = Money.Small, color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -148,27 +152,28 @@ private fun AccountCard(a: Account, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(a.name, color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-            Text(if (a.isCard) "" else rm(a.current).let { if (a.current < 0) "−$it" else it }, color = ink, style = Money.Medium)
+            Text(if (a.isCard) "" else money(a.current), color = ink, style = Money.Medium)
         }
         Text(a.kindLabel + if (a.adjustedBy != 0.0) " · ${if (a.adjustedBy < 0) "−" else "+"}${rm(kotlin.math.abs(a.adjustedBy))} since you updated" else "",
             color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
         Spacer(Modifier.weight(1f))
         if (a.isCard) {
-            Text("You owe", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+            val credit = a.current < -0.004
+            Text(if (credit) "In credit (you overpaid)" else "You owe", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(rm(a.current), color = ink, style = Money.Large, modifier = Modifier.weight(1f))
+                Text(rm(kotlin.math.abs(a.current)), color = ink, style = Money.Large, modifier = Modifier.weight(1f))
                 a.nextDue?.let { Text("Pay by ${it.format(dueFmt)}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF7F1D1D),
                     modifier = Modifier.background(Color(0xFFFECACA), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
             }
             a.cardLimit?.takeIf { it > 0 }?.let { lim ->
                 Spacer(Modifier.height(8.dp))
-                BudgetBar(a.current / lim, height = 5.dp, tint = Color(0xFFFCA5A5))
-                Text("${(a.current / lim * 100).toInt()}% of ${rmShort(lim)} limit used", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
+                BudgetBar((a.current / lim).coerceAtLeast(0.0), height = 5.dp, tint = Color(0xFFFCA5A5))
+                Text("${(a.current / lim * 100).coerceAtLeast(0.0).toInt()}% of ${rmShort(lim)} limit used", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = 4.dp))
             }
         } else {
             Text("Balance", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
-            Text(rm(a.current).let { if (a.current < 0) "−$it" else it }, color = ink, style = Money.Large)
+            Text(money(a.current), color = ink, style = Money.Large)
         }
     }
 }
@@ -188,7 +193,7 @@ fun AccountSheet(a: Account?, onDismiss: () -> Unit, onSaved: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     // Sources seen recently, plus the common ones.
     val known = remember {
-        (listOf("MAE", "MAE QR", "MAE Transfer", "MAE Debit", "Maybank CC", "M2U", "PB CC", "GXBank", "Touch 'n Go", "Setel", "Samsung Wallet", "Cash") +
+        (listOf("MAE", "MAE QR", "MAE Transfer", "MAE Debit", "Maybank CC", "M2U", "PB CC", "UOB", "GXBank", "Touch 'n Go", "Setel", "Samsung Wallet", "Cash") +
             (AppModel.summary.value?.recent.orEmpty().mapNotNull { it.source }) + sources).distinct()
     }
     fun close() = scope.launch { state.hide(); onDismiss() }

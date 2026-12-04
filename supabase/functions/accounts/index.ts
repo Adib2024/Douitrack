@@ -26,8 +26,11 @@ Deno.serve(async (req) => {
       let adj = 0;
       // Card bill paid from another account ("payment to Maybank Master Card") lowers what you owe.
       const bank = String(a.name).trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+      // Notifications can arrive a minute or two after you read your balance in the bank app (and that
+      // balance already includes them), so payments landing within 5 minutes of an update don't count.
+      const from = Date.parse(a.balance_at) + 5 * 60_000;
       for (const t of txns ?? []) {
-        if (t.created_at <= a.balance_at) continue;
+        if (Date.parse(t.created_at) <= from) continue;
         const m = String(t.merchant ?? "").toLowerCase();
         if (a.kind === "card" && t.category === "Transfer - own" && bank.length >= 3 && m.includes(bank) && CARD_BILL.test(m)
           && !srcs.has(String(t.source ?? "").toLowerCase())) { adj -= Number(t.amount); continue; }
