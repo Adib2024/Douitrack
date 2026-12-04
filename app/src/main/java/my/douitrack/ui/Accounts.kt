@@ -5,7 +5,25 @@ package my.douitrack.ui
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.animateDpAsState
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +143,6 @@ private const val CARD_H = 196
 @Composable
 fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
     val sem = LocalSemantic.current
-    var front by remember(data) { mutableStateOf(data.accounts.lastOrNull()?.id) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Stacked (amount, then have / owe) so big numbers fit on 360dp phones.
         SurfaceCard {
@@ -140,16 +157,82 @@ fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
         }
         if (data.accounts.isEmpty()) return@Column
         Text("YOUR CARDS · TAP ONE TO OPEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Front card drawn last (on top) and fully; the rest show a strip each.
-        val ordered = data.accounts.filter { it.id != front } + data.accounts.filter { it.id == front }
-        Box(Modifier.fillMaxWidth().height((PEEK * (ordered.size - 1) + CARD_H).dp)) {
-            ordered.forEachIndexed { i, a ->
-                val y by animateDpAsState((PEEK * i).dp, label = "card")
-                AccountCard(a, Modifier.offset(y = y).zIndex(i.toFloat()), onClick = { if (a.id == front) onEdit(a) else front = a.id })
+        CardStack(data.accounts, onEdit)
+        Text("Balances update from the payments Douitrack sees. Tap the front card to correct a balance, or swipe it down to put it back.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Wallet-style stack. Last in [order] is the front card, drawn whole; the rest show a strip each.
+ * Motion: cards fan in on first show, a tapped card springs to the front (with a light tick),
+ * and dragging the front card down tucks it to the back.
+ */
+@Composable
+private fun CardStack(accounts: List<Account>, onEdit: (Account) -> Unit) {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val order = remember { mutableStateListOf<String>() }
+    // Keep the user's order across refreshes; new accounts join at the back, removed ones drop out.
+    val ids = accounts.map { it.id }
+    val shown = order.filter { it in ids }.let { kept -> ids.filter { it !in kept } + kept }
+    val moveTo = { id: String, front: Boolean ->
+        val next = shown - id
+        order.clear(); order.addAll(if (front) next + id else listOf(id) + next)
+    }
+    val byId = accounts.associateBy { it.id }
+    val tick = { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+    val drag = remember { Animatable(0f) }
+    val tuckPx = with(density) { 72.dp.toPx() }
+    val motion = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+
+    Box(Modifier.fillMaxWidth().height((PEEK * (shown.size - 1).coerceAtLeast(0) + CARD_H).dp)) {
+        shown.forEachIndexed { i, id ->
+            val a = byId[id] ?: return@forEachIndexed
+            key(id) {
+                val isFront = i == shown.lastIndex
+                val depth = shown.lastIndex - i
+                // Fan in: each card drops into place a beat after the one above it.
+                val enter = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { delay(45L * i); enter.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
+                val y by animateFloatAsState(with(density) { (PEEK * i).dp.toPx() }, motion, label = "y")
+                val scale by animateFloatAsState(if (isFront) 1f else 1f - 0.012f * depth.coerceAtMost(4), motion, label = "scale")
+                val dragY = if (isFront) drag.value else 0f
+                AccountCard(
+                    a,
+                    Modifier
+                        .zIndex(i.toFloat())
+                        .graphicsLayer {
+                            val e = enter.value
+                            translationY = y * e + (1f - e) * -with(density) { 24.dp.toPx() } + dragY
+                            alpha = e
+                            scaleX = scale * (1f - 0.04f * (dragY / tuckPx).coerceIn(0f, 1f)); scaleY = scaleX
+                        }
+                        .then(if (isFront && shown.size > 1) Modifier.pointerInput(id, shown.size) {
+                            // Only a downward drag is ours; an upward one is left to the page scroll.
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val start = awaitVerticalTouchSlopOrCancellation(down.id) { c, over ->
+                                    if (over > 0) c.consume()
+                                } ?: return@awaitEachGesture
+                                scope.launch { drag.snapTo((start.positionChange().y).coerceAtLeast(0f)) }
+                                val ok = verticalDrag(start.id) { c ->
+                                    val dy = c.positionChange().y; c.consume()
+                                    scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
+                                }
+                                scope.launch {
+                                    if (ok && drag.value > tuckPx) { tick(); moveTo(id, false); drag.snapTo(0f) }
+                                    else drag.animateTo(0f, motion)
+                                }
+                            }
+                        } else Modifier),
+                    onClick = {
+                        if (isFront) onEdit(a) else { tick(); moveTo(id, true) }
+                    },
+                )
             }
         }
-        Text("Balances update from the payments Douitrack sees. Tap the front card to correct a balance.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
