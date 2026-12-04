@@ -2,6 +2,9 @@
 
 package my.douitrack.ui
 
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -253,3 +256,45 @@ fun AccountSheet(a: Account?, onDismiss: () -> Unit, onSaved: () -> Unit) {
     }
 }
 
+
+/** Bottom-bar tab: net worth and the card stack, with add / edit. */
+@Composable
+fun AccountsScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues) {
+    var data by remember { mutableStateOf<AccountsData?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var reload by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var pulling by remember { mutableStateOf(false) }
+    var edit by remember { mutableStateOf<Account?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val version by AppModel.version.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(reload, version) {
+        try { data = loadAccounts(); err = null } catch (e: Exception) { err = friendlyError(e) }
+        pulling = false
+    }
+
+    Box(Modifier.fillMaxSize().padding(contentPadding)) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = pulling, onRefresh = { pulling = true; reload++ }, modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Accounts", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                val d = data
+                when {
+                    d == null -> if (err == null) SurfaceCard { SkeletonRows(3) }
+                    d.accounts.isEmpty() -> EmptyState(Icons.Rounded.AccountBalance, "All your money in one place",
+                        "Add your bank, e-wallets and cards with today's balance. Douitrack keeps them up to date from your payments and shows your net worth.",
+                        action = "Add account", onAction = { adding = true })
+                    else -> AccountsSection(d, onEdit = { edit = it })
+                }
+            }
+        }
+        androidx.compose.material3.ExtendedFloatingActionButton(
+            onClick = { adding = true },
+            icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Add, null) }, text = { Text("Add account") },
+            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        )
+    }
+    if (adding || edit != null) AccountSheet(edit, onDismiss = { adding = false; edit = null }, onSaved = { reload++ })
+}

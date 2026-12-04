@@ -29,6 +29,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Home
@@ -55,12 +56,12 @@ import my.douitrack.ui.theme.DouitrackTheme
 private enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
     ACTIVITY("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
+    ACCOUNTS("Accounts", Icons.Rounded.AccountBalanceWallet),
     INSIGHTS("Insights", Icons.Rounded.BarChart),
     PLAN("Plan", Icons.Rounded.Savings),
-    SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
-private enum class Sub { NONE, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY }
+private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY }
 
 class MainActivity : FragmentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
@@ -203,8 +204,14 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
+                // Screens opened from Settings go back to Settings.
+                var fromSettings by rememberSaveable { mutableStateOf(false) }
+                val back: () -> Unit = {
+                    sub = if (fromSettings && sub != Sub.SETTINGS && sub != Sub.NONE) Sub.SETTINGS else Sub.NONE
+                    if (sub == Sub.NONE) fromSettings = false
+                }
                 BackHandler(enabled = sub != Sub.NONE || tab != Tab.HOME) {
-                    if (sub != Sub.NONE) sub = Sub.NONE else tab = Tab.HOME
+                    if (sub != Sub.NONE) back() else tab = Tab.HOME
                 }
 
                 Scaffold(
@@ -237,20 +244,23 @@ class MainActivity : FragmentActivity() {
                 ) { pad ->
                     AnimatedContent(targetState = sub to tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { (s, t) ->
                         when (s) {
-                            Sub.SOURCES -> PaymentAppsScreen(pad, onBack = { sub = Sub.NONE })
-                            Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
-                            Sub.BUDGET -> BudgetScreen(pad, onBack = { sub = Sub.NONE })
-                            Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.SETTINGS -> SettingsScreen(pad, onBack = back,
+                                onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS },
+                                onOpenPlan = { s2 -> fromSettings = false; sub = Sub.NONE; if (s2 == 2) tab = Tab.ACCOUNTS else { planSection = s2; tab = Tab.PLAN } })
+                            Sub.SOURCES -> PaymentAppsScreen(pad, onBack = back)
+                            Sub.LOG -> DebugScreen(pad, onBack = back)
+                            Sub.BUDGET -> BudgetScreen(pad, onBack = back)
+                            Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = back)
                             Sub.WEEKLY -> WeeklyScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = { scanUris.value = null; sub = Sub.NONE })
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
-                                    onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList)
+                                    onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList,
+                                    onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS })
+                                Tab.ACCOUNTS -> AccountsScreen(pad)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY })
                                 Tab.PLAN -> PlanScreen(pad, itemDraft, onDraftUsed = { itemDraft = null }, openSection = planSection, onSectionUsed = { planSection = null })
-                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS },
-                                    onOpenPlan = { planSection = it; tab = Tab.PLAN })
                             }
                         }
                     }

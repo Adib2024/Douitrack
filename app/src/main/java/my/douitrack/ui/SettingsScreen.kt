@@ -2,6 +2,7 @@
 
 package my.douitrack.ui
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -132,7 +133,7 @@ fun TokenField(onSaved: (Boolean) -> Unit = {}) {
 }
 
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}, onOpenInstalments: (() -> Unit)? = null, onOpenPlan: ((Int) -> Unit)? = null) {
+fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}, onOpenInstalments: (() -> Unit)? = null, onOpenPlan: ((Int) -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val access = rememberOnResume { hasNotificationAccess(ctx) }
@@ -145,7 +146,8 @@ fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onO
 
     Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+        if (onBack != null) Box(Modifier.padding(top = 4.dp).offset(x = (-8).dp)) { SubScreenHeader("Settings", onBack) }
+        else Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
 
         // Profile row
         SurfaceCard {

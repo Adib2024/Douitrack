@@ -157,7 +157,7 @@ private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: () -> Unit, openSection: Int? = null, onSectionUsed: () -> Unit = {}) {
-    var section by rememberSaveable { mutableIntStateOf(0) } // 0 goals, 1 items, 2 accounts, 3 split
+    var section by rememberSaveable { mutableIntStateOf(0) } // 0 goals, 1 items, 3 split (2 = accounts, now its own tab)
     val showItems = section == 1
     var accounts by remember { mutableStateOf<AccountsData?>(null) }
     var splits by remember { mutableStateOf<Pair<List<Split>, Double>?>(null) }
@@ -196,7 +196,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                     Column(Modifier.padding(top = 20.dp)) {
                         Text("Plan", style = MaterialTheme.typography.headlineMedium)
                         Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Goals", "Items", "Accounts", "Split").forEachIndexed { i, l ->
+                            listOf(0 to "Goals", 1 to "Items", 3 to "Split").forEach { (i, l) ->
                                 FilterChip(selected = section == i, onClick = { section = i }, label = { Text(l) })
                             }
                         }

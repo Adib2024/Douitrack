@@ -1,5 +1,6 @@
 package my.douitrack.ui
 
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,6 +62,7 @@ fun HomeScreen(
     contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit,
     onOpenInsights: () -> Unit = {}, onOpenBudget: () -> Unit = {},
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    onOpenSettings: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,7 +83,7 @@ fun HomeScreen(
         HomeContent(
             summary = summary, pending = pending.map { it.toRow() }, loading = loading, error = error,
             access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
-            onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState,
+            onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState, onOpenSettings = onOpenSettings,
             updateBanner = {
                 Column {
                     UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp))
@@ -101,10 +103,11 @@ fun HomeContent(
     updateBanner: @Composable () -> Unit = {},
     onOpenInsights: () -> Unit = {},
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    onOpenSettings: () -> Unit = {},
 ) {
     val sem = LocalSemantic.current
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
-            item { Greeting() }
+            item { Greeting(onOpenSettings) }
             item { updateBanner() }
 
             // Alerts — only what needs attention.
@@ -182,12 +185,17 @@ fun HomeContent(
 }
 
 @Composable
-private fun Greeting() {
+private fun Greeting(onOpenSettings: () -> Unit) {
     val h = LocalTime.now(my.douitrack.parser.NotificationParser.MY_ZONE).hour
     val hello = when (h) { in 5..11 -> "Good morning"; in 12..18 -> "Good afternoon"; else -> "Good evening" }
-    Column(Modifier.padding(top = 20.dp, bottom = 16.dp)) {
-        Text(hello, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(monthLabel(YearMonth.from(today())), style = MaterialTheme.typography.headlineMedium)
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(hello, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(monthLabel(YearMonth.from(today())), style = MaterialTheme.typography.headlineMedium)
+        }
+        androidx.compose.material3.FilledTonalIconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Rounded.Settings, "Settings")
+        }
     }
 }
 
