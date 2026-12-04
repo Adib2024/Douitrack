@@ -127,13 +127,12 @@ fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
     val sem = LocalSemantic.current
     var front by remember(data) { mutableStateOf(data.accounts.lastOrNull()?.id) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Stacked (amount, then have / owe) so big numbers fit on 360dp phones.
         SurfaceCard {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Net worth", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(money(data.net), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f))
-                }
-                Column(horizontalAlignment = Alignment.End) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Text("Net worth", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(money(data.net), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f), maxLines = 1)
+                FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("You have ${moneyShort(data.assets)}", style = Money.Small, color = sem.success)
                     Text("You owe ${moneyShort(data.debt)}", style = Money.Small, color = MaterialTheme.colorScheme.error)
                 }
