@@ -1,5 +1,7 @@
 package my.douitrack.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,7 +77,7 @@ private fun fmt(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString
 fun BudgetScreen(contentPadding: PaddingValues, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val sem = LocalSemantic.current
-    val summary = AppModel.summary.value
+    val summary by AppModel.summary.collectAsState()
     var nextId by remember { mutableIntStateOf(0) }
     var income by remember { mutableStateOf(summary?.monthlyIncome?.let(::fmt) ?: "") }
     val lines = remember {
@@ -94,6 +96,14 @@ fun BudgetScreen(contentPadding: PaddingValues, onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var suggested by remember { mutableStateOf(false) }
+    // Opened before the summary had loaded: fill the form once it arrives.
+    LaunchedEffect(summary) {
+        val s = summary ?: return@LaunchedEffect
+        if (lines.isNotEmpty()) return@LaunchedEffect
+        if (income.isBlank()) s.monthlyIncome?.let { income = fmt(it) }
+        s.lines.forEach { lines.add(LineDraft(nextId++, it.line, fmt(it.budget))) }
+        catalog().forEach { c -> mapping[c.category] = lines.firstOrNull { it.name == c.line }?.id }
+    }
 
     val incomeV = income.replace(",", "").toDoubleOrNull()
     val total = lines.sumOf { it.value }

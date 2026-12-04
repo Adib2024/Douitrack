@@ -106,82 +106,82 @@ fun HomeContent(
     onOpenSettings: () -> Unit = {},
 ) {
     val sem = LocalSemantic.current
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
-            item { Greeting(onOpenSettings) }
-            item { updateBanner() }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+        item { Greeting(onOpenSettings) }
+        item { updateBanner() }
 
-            // Alerts — only what needs attention.
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    if (!access) {
-                        Banner(Icons.Rounded.NotificationsOff, "Tracking is paused — notification access is off.",
-                            MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, "Turn on", onEnableAccess)
-                    }
-                    AnimatedVisibility(error != null) {
-                        Banner(Icons.Rounded.CloudOff, error ?: "", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
-                    }
-                    AnimatedVisibility(pending.isNotEmpty()) {
-                        Banner(Icons.Rounded.CloudUpload, "${pending.size} transaction${if (pending.size > 1) "s" else ""} waiting to sync",
-                            MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
-                    }
+        // Alerts — only what needs attention.
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                if (!access) {
+                    Banner(Icons.Rounded.NotificationsOff, "Tracking is paused — notification access is off.",
+                        MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, "Turn on", onEnableAccess)
+                }
+                AnimatedVisibility(error != null) {
+                    Banner(Icons.Rounded.CloudOff, error ?: "", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
+                }
+                AnimatedVisibility(pending.isNotEmpty()) {
+                    Banner(Icons.Rounded.CloudUpload, "${pending.size} transaction${if (pending.size > 1) "s" else ""} waiting to sync",
+                        MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
                 }
             }
+        }
 
-            val s = summary
-            if (s == null) {
-                item { if (loading) HeroSkeleton() else EmptyState(Icons.Rounded.ReceiptLong, "No data yet", "Connect your token in Settings → Sync, then pull down to refresh.") }
-                return@LazyColumn
-            }
+        val s = summary
+        if (s == null) {
+            item { if (loading) HeroSkeleton() else EmptyState(Icons.Rounded.ReceiptLong, "No data yet", "Connect your token in Settings → Sync, then pull down to refresh.") }
+            return@LazyColumn
+        }
 
-            item { Hero(s) }
-            item { QuickStats(s, onOpenInsights) }
+        item { Hero(s) }
+        item { QuickStats(s, onOpenInsights) }
 
-            // Heads-up for budget lines close to or over the limit.
-            val hot = s.lines.filter { it.fraction >= 0.85 }.sortedByDescending { it.fraction }
-            val unverified = s.recent.count { it.category == Categories.UNVERIFIED || it.category == Categories.MISC }
-            if (hot.isNotEmpty() || unverified > 0) {
-                item {
-                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        hot.forEach { l ->
-                            val over = l.spent > l.budget
-                            Banner(
-                                Icons.Rounded.WarningAmber,
-                                if (over) "${l.line} is over budget by ${rm(-l.left)}" else "${l.line} — ${(l.fraction * 100).toInt()}% used, ${rm(l.left)} left",
-                                if (over) MaterialTheme.colorScheme.error else sem.warning,
-                                if (over) MaterialTheme.colorScheme.errorContainer else sem.warningContainer,
-                            )
-                        }
-                        if (unverified > 0) {
-                            Banner(Icons.Rounded.WarningAmber, if (unverified > 1) "$unverified recent transactions need a category" else "1 recent transaction needs a category",
-                                sem.warning, sem.warningContainer, "Review") { onSeeAll(Categories.UNVERIFIED) }
-                        }
-                    }
-                }
-            }
-
-            item { SectionHeader("Budgets") }
+        // Heads-up for budget lines close to or over the limit.
+        val hot = s.lines.filter { it.fraction >= 0.85 }.sortedByDescending { it.fraction }
+        val unverified = s.recent.count { it.category == Categories.UNVERIFIED || it.category == Categories.MISC }
+        if (hot.isNotEmpty() || unverified > 0) {
             item {
-                SurfaceCard {
-                    s.lines.forEachIndexed { i, l ->
-                        BudgetRow(l)
-                        if (i < s.lines.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    hot.forEach { l ->
+                        val over = l.spent > l.budget
+                        Banner(
+                            Icons.Rounded.WarningAmber,
+                            if (over) "${l.line} is over budget by ${rm(-l.left)}" else "${l.line} — ${(l.fraction * 100).toInt()}% used, ${rm(l.left)} left",
+                            if (over) MaterialTheme.colorScheme.error else sem.warning,
+                            if (over) MaterialTheme.colorScheme.errorContainer else sem.warningContainer,
+                        )
                     }
-                }
-            }
-
-            item { SectionHeader("Recent", action = "See all", onAction = { onSeeAll(null) }) }
-            item {
-                SurfaceCard {
-                    val rows = pending + s.recent.filter { r -> pending.none { it.id == r.id } }
-                    if (rows.isEmpty()) {
-                        EmptyState(Icons.Rounded.ReceiptLong, "No transactions yet", "Pay with MAE, your card, Setel or TNG — it shows up here automatically.")
-                    } else rows.take(10).forEachIndexed { i, t ->
-                        TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) }, showDate = true)
-                        if (i < minOf(rows.size, 10) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    if (unverified > 0) {
+                        Banner(Icons.Rounded.WarningAmber, if (unverified > 1) "$unverified recent transactions need a category" else "1 recent transaction needs a category",
+                            sem.warning, sem.warningContainer, "Review") { onSeeAll(Categories.UNVERIFIED) }
                     }
                 }
             }
         }
+
+        item { SectionHeader("Budgets") }
+        item {
+            SurfaceCard {
+                s.lines.forEachIndexed { i, l ->
+                    BudgetRow(l)
+                    if (i < s.lines.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+
+        item { SectionHeader("Recent", action = "See all", onAction = { onSeeAll(null) }) }
+        item {
+            SurfaceCard {
+                val rows = pending + s.recent.filter { r -> pending.none { it.id == r.id } }
+                if (rows.isEmpty()) {
+                    EmptyState(Icons.Rounded.ReceiptLong, "No transactions yet", "Pay with MAE, your card, Setel or TNG — it shows up here automatically.")
+                } else rows.take(10).forEachIndexed { i, t ->
+                    TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) }, showDate = true)
+                    if (i < minOf(rows.size, 10) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
 }
 
 @Composable
