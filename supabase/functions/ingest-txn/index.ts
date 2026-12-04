@@ -25,6 +25,18 @@ const CUR_RE = /^[A-Z]{3}$/;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** "app" = an app that charged your card (Setel, TNG, Grab…), "card" = the card's own alert. */
+const APP_VIA_CARD = /using your (?:bank |credit |debit )?card|paid (?:with|by) (?:your )?(?:bank |credit |debit )?card|charged to your (?:\w+ )?card/i;
+const CARD_SRC = /\bCC\b|debit|card|kad/i;
+const CARD_RAW = /card transaction|with your (?:\w+ )*(?:master ?card|visa|debit card|credit card|card)|kad (?:kredit|debit)/i;
+function payKind(t: { source?: string | null; raw?: string | null; category?: string | null }): "app" | "card" | null {
+  if (t.category === "Income") return null;
+  const raw = t.raw ?? "";
+  if (APP_VIA_CARD.test(raw)) return "app";
+  if (CARD_SRC.test(t.source ?? "") || CARD_RAW.test(raw)) return "card";
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   const uid = await authUser(req);
@@ -74,6 +86,30 @@ Deno.serve(async (req) => {
   const { error } = await db.from("txns").upsert(rows, { onConflict: "user_id,id" });
   if (error) return json({ error: error.message }, 500);
 
+  // One purchase, two notifications: a wallet/app that charged your card ("Setel: paid RM14.75 using
+  // your bank card") plus the card's own alert for the same amount. Keep the app's row (better merchant
+  // and category), take the card as its source, and drop the card alert.
+  const merged = new Map<string, string>(); // dropped id -> kept row's category
+  for (const r of rows) {
+    const kind = payKind(r);
+    if (!kind || r.amount <= 0) continue;
+    const { data: same } = await db.from("txns").select("id, source, raw, category, merged_ids")
+      .eq("user_id", uid).eq("date", r.date).eq("amount", r.amount).neq("id", r.id);
+    const others = same ?? [];
+    const absorbedBy = others.find((o: any) => (o.merged_ids ?? []).includes(r.id));
+    if (absorbedBy) {                                   // already merged earlier: don't bring it back
+      await db.from("txns").delete().eq("user_id", uid).eq("id", r.id);
+      merged.set(r.id, absorbedBy.category); continue;
+    }
+    const partner = others.find((o: any) => payKind(o) === (kind === "app" ? "card" : "app") && !(o.merged_ids ?? []).length);
+    if (!partner) continue;
+    const [keep, drop] = kind === "app" ? [r, partner] : [partner, r];
+    await db.from("txns").update({ source: kind === "app" ? partner.source : r.source, merged_ids: [drop.id] })
+      .eq("user_id", uid).eq("id", keep.id);
+    await db.from("txns").delete().eq("user_id", uid).eq("id", drop.id);
+    merged.set(drop.id, keep.category);
+  }
+
   // Money in from someone who owes you for a split bill → mark them paid; it's a repayment, not income.
   for (const r of rows.filter((x) => x.category === "Income")) {
     const { data: open } = await db.from("split_people").select("id, name, share, paid, paid_txn, splits!inner(user_id, title)")
@@ -87,5 +123,6 @@ Deno.serve(async (req) => {
     await db.from("txns").update({ category: "Transfer - own", note: `Paid back · ${(match as any).splits.title}` }).eq("user_id", uid).eq("id", r.id);
     r.category = "Transfer - own";
   }
-  return json({ ok: true, count: rows.length, categories: rows.map((r) => ({ id: r.id, category: r.category })) });
+  return json({ ok: true, count: rows.length, merged: [...merged.keys()],
+    categories: rows.map((r) => ({ id: r.id, category: merged.get(r.id) ?? r.category })) });
 });
