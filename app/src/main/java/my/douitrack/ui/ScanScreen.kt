@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package my.douitrack.ui
 
 import android.content.Context
@@ -82,6 +84,8 @@ private suspend fun recognise(ctx: Context, uri: Uri): List<OcrLine> = suspendCa
 /** One payment found on the screenshot, with what we'll do with it. */
 private class Found(val s: ScannedTxn, category: String, val already: Boolean, val skipReason: String?, val attachTo: TxnRow? = null) {
     var category by mutableStateOf(category)
+    /** Receipts default to Cash; change it when you paid by card or QR. */
+    var paidWith by mutableStateOf(if (s.isReceipt) "Cash" else if (s.isQr) "MAE QR" else "Screenshot")
     var checked by mutableStateOf(!already && skipReason == null)
     /** What goes in the note: "Restoran X: Roti canai ×2 3.00, Teh tarik 2.80". */
     val receiptNote get() = s.itemsNote?.let { "${s.merchant}: $it" } ?: "Receipt: ${s.merchant}"
@@ -207,6 +211,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                                     Text("${dayLabel(f.s.date.toString())} · ${f.category}", style = MaterialTheme.typography.bodySmall,
                                         color = if (f.category == Categories.UNVERIFIED || f.category == Categories.MISC) LocalSemantic.current.warning else MaterialTheme.colorScheme.onSurfaceVariant)
                                     f.s.itemsNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                    Text("Paid with ${f.paidWith} · tap to change", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Text((if (f.s.income) "+" else "") + rm(f.s.amount), style = Money.Medium,
                                     color = if (f.s.income) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
@@ -215,7 +220,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                         }
                     }
                 }
-                item { Text("Tap a payment to change its category.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("Tap a payment to change its category or what you paid with.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (skipped.isNotEmpty()) {
                 item { Text("SKIPPED", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
@@ -251,7 +256,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                             } else Graph.db.txns().upsert(LocalTxn(
                                 id = f.id, date = f.s.date.toString(), amount = f.s.amount, merchant = f.s.merchant,
                                 category = f.category,
-                                source = if (f.s.isReceipt) "Cash" else if (f.s.isQr) "MAE QR" else "Screenshot",
+                                source = f.paidWith,
                                 note = if (f.s.isReceipt) f.s.itemsNote ?: "From receipt" else "Added from screenshot",
                                 origin = "scan", raw = if (f.s.isReceipt) null else f.s.description,
                             ))
@@ -278,6 +283,13 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
             title = { Text(f.s.merchant) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Paid with", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        paidWithOptions(f.paidWith).forEach { m ->
+                            androidx.compose.material3.FilterChip(selected = f.paidWith == m, onClick = { f.paidWith = m }, label = { Text(m) })
+                        }
+                    }
+                    Text("Category", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
                     catalog().map { it.category }.forEach { c ->
                         Row(Modifier.fillMaxWidth().clickable { f.category = c; f.checked = true; picking = null }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically) {

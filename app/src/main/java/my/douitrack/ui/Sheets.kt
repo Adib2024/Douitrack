@@ -97,6 +97,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var cat by remember { mutableStateOf(t.category) }
+    var paidWith by remember { mutableStateOf(t.source) }
     var always by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -126,6 +127,12 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             CategoryGrid(cat) { cat = it }
+            if (!t.isIncome) {
+                Text("Paid with", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    paidWithOptions(t.source).forEach { m -> FilterChip(selected = paidWith == m, onClick = { paidWith = m }, label = { Text(m) }) }
+                }
+            }
             if (t.merchant != null) {
                 Row(Modifier.fillMaxWidth().clickable { always = !always }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = always, onCheckedChange = { always = it })
@@ -184,12 +191,15 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                     Text(if (confirmDelete) "Confirm" else "Delete")
                 }
                 Button(
-                    enabled = !busy && (cat != t.category || always),
+                    enabled = !busy && (cat != t.category || always || paidWith != t.source),
                     onClick = {
                         busy = true
                         scope.launch {
                             try {
-                                Graph.api.updateTxn(t.id, category = cat, always = always)
+                                val newSource = paidWith?.takeIf { it != t.source }
+                                val local = if (t.pending) Graph.db.txns().pending(500).firstOrNull { it.id == t.id } else null
+                                if (local != null) Graph.db.txns().upsert(local.copy(category = cat, source = newSource ?: local.source))
+                                else Graph.api.updateTxn(t.id, category = cat, always = always, source = newSource)
                                 if (always && t.merchant != null) {
                                     Graph.db.rules().upsert(RuleEntity(t.merchant.lowercase().trim(), cat)); Graph.invalidateParser()
                                 }

@@ -188,3 +188,11 @@ fun dayLabel(date: String): String {
 }
 
 fun monthLabel(m: YearMonth): String = m.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
+
+
+/** "Paid with" choices: the common ones plus this person's tracked payment apps. */
+fun paidWithOptions(current: String? = null): List<String> =
+    (listOf("Cash", "MAE QR", "Maybank CC", "MAE Debit") +
+        my.douitrack.Graph.prefs.sources.filter { it.enabled }.mapNotNull { it.label } +
+        listOf("Touch 'n Go", "Other") + listOfNotNull(current))
+        .filterNotNull().filter { it.isNotBlank() && it != "Screenshot" }.distinct()
