@@ -5,6 +5,7 @@
 // POST { op:"save", data } | { op:"delete", id } | { op:"balance", id, balance }
 import { admin, authUser, json } from "../_shared/common.ts";
 
+const CARD_BILL = /master ?card|visa|credit card|kad kredit|amex|\bcc\b/i;
 const KINDS = new Set(["bank", "ewallet", "card", "cash"]);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -17,14 +18,20 @@ Deno.serve(async (req) => {
     const { data: accs, error } = await db.from("accounts").select("*").eq("user_id", uid).order("sort").order("created_at");
     if (error) return json({ error: error.message }, 500);
     const since = (accs ?? []).reduce((m, a) => (a.balance_at < m ? a.balance_at : m), new Date().toISOString());
-    const { data: txns, error: e2 } = await db.from("txns").select("amount, category, source, created_at")
+    const { data: txns, error: e2 } = await db.from("txns").select("amount, category, source, merchant, created_at")
       .eq("user_id", uid).gte("created_at", since);
     if (e2) return json({ error: e2.message }, 500);
     const out = (accs ?? []).map((a) => {
       const srcs = new Set((a.sources ?? []).map((s: string) => s.toLowerCase()));
       let adj = 0;
+      // Card bill paid from another account ("payment to Maybank Master Card") lowers what you owe.
+      const bank = String(a.name).trim().split(/\s+/)[0]?.toLowerCase() ?? "";
       for (const t of txns ?? []) {
-        if (t.created_at <= a.balance_at || !t.source || !srcs.has(String(t.source).toLowerCase())) continue;
+        if (t.created_at <= a.balance_at) continue;
+        const m = String(t.merchant ?? "").toLowerCase();
+        if (a.kind === "card" && t.category === "Transfer - own" && bank.length >= 3 && m.includes(bank) && CARD_BILL.test(m)
+          && !srcs.has(String(t.source ?? "").toLowerCase())) { adj -= Number(t.amount); continue; }
+        if (!t.source || !srcs.has(String(t.source).toLowerCase())) continue;
         const amt = Number(t.amount);
         if (a.kind === "card") adj += t.category === "Income" ? -amt : amt;      // owed
         else adj += t.category === "Income" ? amt : -amt;                         // money in the account
