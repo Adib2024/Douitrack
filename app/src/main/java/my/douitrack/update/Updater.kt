@@ -29,16 +29,21 @@ object Updater {
      * Newest release. The GitHub API allows only 60 calls an hour per network (shared by everyone on the
      * same mobile IP), so when it says 403/429 fall back to the plain releases page, which has no such limit.
      */
-    suspend fun latest(): Release? = try { latestFromApi() } catch (e: IOException) {
-        latestFromRedirect() ?: throw e
+    suspend fun latest(): Release? {
+        // The releases page has no rate limit, so ask it first; the API (with notes and size) only if it can't answer.
+        val viaPage = try { latestFromRedirect() } catch (_: IOException) { null }
+        if (viaPage != null) return viaPage
+        return latestFromApi()
     }
 
     /** github.com/…/releases/latest redirects to …/releases/tag/vN; the APK has a fixed name in every release. */
     private suspend fun latestFromRedirect(): Release? = withContext(Dispatchers.IO) {
         val c = (URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 20_000; instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "Douitrack-updater")
         }
         try {
+            if (c.responseCode !in 300..399) return@withContext null
             val loc = c.getHeaderField("Location") ?: return@withContext null
             val tag = loc.substringAfterLast("/tag/", "").takeIf { it.startsWith("v") } ?: return@withContext null
             val code = tag.removePrefix("v").toIntOrNull() ?: return@withContext null
@@ -52,6 +57,7 @@ object Updater {
         val c = (URL(LATEST).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 20_000
             setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "Douitrack-updater")
         }
         try {
             if (c.responseCode != 200) throw IOException("GitHub HTTP ${c.responseCode}")
