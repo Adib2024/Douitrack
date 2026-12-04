@@ -2,6 +2,8 @@
 
 package my.douitrack.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -170,7 +172,16 @@ fun SplitsSection(splits: List<Split>, owed: Double, onChanged: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val sem = LocalSemantic.current
+    var err by remember { mutableStateOf<String?>(null) }
+    /** Run a change; on failure say so instead of silently doing nothing. */
+    fun op(body: JSONObject, after: () -> Unit) {
+        scope.launch {
+            try { Graph.api.splitsOp(body); err = null; after() }
+            catch (e: Exception) { err = "Couldn't save that change — ${friendlyError(e)}" }
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         SurfaceCard {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -189,18 +200,21 @@ fun SplitsSection(splits: List<Split>, owed: Double, onChanged: () -> Unit) {
                             Text("${rm(s.total)} · you paid ${rm(s.myShare)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = {
-                            scope.launch { runCatching { Graph.api.splitsOp(JSONObject().put("op", "delete").put("id", s.id)); AppModel.changed(); onChanged() } }
+                            op(JSONObject().put("op", "delete").put("id", s.id)) { AppModel.changed(); onChanged() }
                         }) { Text("Undo") }
                     }
                     s.people.forEach { p ->
                         Row(Modifier.padding(start = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = p.paid, onCheckedChange = { v ->
-                                scope.launch { runCatching { Graph.api.splitsOp(JSONObject().put("op", "paid").put("person_id", p.id).put("paid", v)); onChanged() } }
-                            })
-                            Column(Modifier.weight(1f)) {
-                                Text(p.name, style = MaterialTheme.typography.bodyMedium)
-                                Text(if (p.paid) "Paid back" else "Owes you", style = MaterialTheme.typography.labelSmall,
-                                    color = if (p.paid) sem.success else sem.warning)
+                            // Whole name area toggles "paid", so TalkBack reads e.g. "Ali, Owes you, checkbox, not checked".
+                            Row(Modifier.weight(1f).toggleable(value = p.paid, role = Role.Checkbox, onValueChange = { v ->
+                                op(JSONObject().put("op", "paid").put("person_id", p.id).put("paid", v)) { onChanged() }
+                            }), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = p.paid, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(p.name, style = MaterialTheme.typography.bodyMedium)
+                                    Text(if (p.paid) "Paid back" else "Owes you", style = MaterialTheme.typography.labelSmall,
+                                        color = if (p.paid) sem.success else sem.warning)
+                                }
                             }
                             Text(rm(p.share), style = Money.Small, color = if (p.paid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                             if (!p.paid) OutlinedButton(onClick = { remind(ctx, s, p) }, modifier = Modifier.padding(start = 8.dp).height(36.dp)) { Text("Remind") }
