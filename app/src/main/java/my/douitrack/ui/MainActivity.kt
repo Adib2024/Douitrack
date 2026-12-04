@@ -3,7 +3,14 @@ package my.douitrack.ui
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import androidx.activity.SystemBarStyle
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.core.content.IntentCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
@@ -51,14 +58,40 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
-private enum class Sub { NONE, SOURCES, LOG, BUDGET }
+private enum class Sub { NONE, SOURCES, LOG, BUDGET, SCAN }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
     private val openAdd = mutableStateOf<String?>(null)
     private val openHome = mutableStateOf(false)
+    /** Images shared to Douitrack (or picked) to read payments from. */
+    private val scanUris = mutableStateOf<List<Uri>?>(null)
+    /** App lock: true while the lock screen is showing. */
+    private val locked = mutableStateOf(false)
+    private var stoppedAt = 0L
+
+    override fun onStart() {
+        super.onStart()
+        val away = SystemClock.elapsedRealtime() - stoppedAt
+        if (Graph.prefs.appLock && (stoppedAt == 0L || away > 60_000)) locked.value = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = SystemClock.elapsedRealtime()
+    }
 
     private fun handle(intent: Intent?) {
+        // Screenshot or receipt shared from Gallery / another app.
+        if (intent?.type?.startsWith("image/") == true) {
+            val uris = when (intent.action) {
+                Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+                Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                else -> emptyList()
+            }
+            if (uris.isNotEmpty()) scanUris.value = uris.take(10)
+            intent.action = null
+        }
         // Setup link from the setup page: save the personal token, then go straight on.
         if (intent?.data?.scheme == "douitrack" && intent.data?.host == "setup") {
             val token = intent.getStringExtra("token") ?: intent.data?.getQueryParameter("t")
@@ -94,9 +127,23 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         // Wake the server and fill caches in parallel while the first screen draws.
         if (savedInstanceState == null) AppModel.prewarm(Graph.scope)
-        enableEdgeToEdge()
         setContent {
-            DouitrackTheme {
+            val mode by AppModel.themeMode.collectAsState()
+            LaunchedEffect(mode) {
+                val dark = { res: android.content.res.Resources ->
+                    when (mode) { "dark" -> true; "light" -> false
+                        else -> (res.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES }
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT, dark),
+                    navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF), android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b), dark),
+                )
+            }
+            DouitrackTheme(mode) {
+                if (locked.value) {
+                    LockScreen(onUnlock = { authenticate(this@MainActivity, "Unlock Douitrack") { locked.value = false } })
+                    return@DouitrackTheme
+                }
                 var onboarded by rememberSaveable { mutableStateOf(Graph.prefs.onboarded) }
                 if (!onboarded) {
                     OnboardingScreen(onDone = { Graph.prefs.onboarded = true; onboarded = true })
@@ -108,6 +155,11 @@ class MainActivity : ComponentActivity() {
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
                 var adding by rememberSaveable { mutableStateOf(false) }
                 var addMethod by rememberSaveable { mutableStateOf("Cash") }
+                val shared = scanUris.value
+                LaunchedEffect(shared) { if (shared != null) { adding = false; sub = Sub.SCAN } }
+                val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+                    if (uris.isNotEmpty()) scanUris.value = uris
+                }
                 val goHome = openHome.value
                 LaunchedEffect(goHome) { if (goHome) { tab = Tab.HOME; sub = Sub.NONE; openHome.value = false } }
                 val pendingAdd = openAdd.value
@@ -170,6 +222,7 @@ class MainActivity : ComponentActivity() {
                             Sub.SOURCES -> PaymentAppsScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.BUDGET -> BudgetScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = { scanUris.value = null; sub = Sub.NONE })
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList)
@@ -182,7 +235,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 openTxn?.let { TxnSheet(it, onDismiss = { openTxn = null }) }
-                if (adding) AddSheet(onDismiss = { adding = false }, initialMethod = addMethod)
+                if (adding) AddSheet(onDismiss = { adding = false }, initialMethod = addMethod, onScan = {
+                    adding = false
+                    pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                })
             }
         }
     }

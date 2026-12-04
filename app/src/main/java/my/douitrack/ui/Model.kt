@@ -126,6 +126,10 @@ object AppModel {
     /** Set when the "update available" notification is tapped: check now, ignoring the throttle. */
     val updateRequested = MutableStateFlow(false)
 
+    /** Appearance: "system" | "light" | "dark" (Settings). */
+    val themeMode = MutableStateFlow(Graph.prefs.themeMode)
+    fun setTheme(mode: String) { Graph.prefs.themeMode = mode; themeMode.value = mode }
+
     /** Wake the server and fill caches in parallel as the app opens, so tabs show fresh data quickly. */
     fun prewarm(scope: kotlinx.coroutines.CoroutineScope) {
         if (Graph.prefs.token.isEmpty()) return

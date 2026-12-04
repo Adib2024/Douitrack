@@ -1,5 +1,25 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package my.douitrack.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,10 +37,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Person
@@ -112,125 +130,201 @@ fun TokenField(onSaved: (Boolean) -> Unit = {}) {
 }
 
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}) {
+fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}, onOpenInstalments: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val access = rememberOnResume { hasNotificationAccess(ctx) }
     val pending by Graph.db.txns().pendingCount().collectAsState(initial = 0)
-    var tokenDialog by remember { mutableStateOf(false) }
-    var namesDialog by remember { mutableStateOf(false) }
+    val summary by AppModel.summary.collectAsState()
+    val mode by AppModel.themeMode.collectAsState()
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var lockOn by remember { mutableStateOf(Graph.prefs.appLock) }
     val sem = LocalSemantic.current
-    val sources = remember(namesDialog) { Graph.prefs.sources }
 
-    Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+    Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
 
-        SectionHeader("Budget")
+        // Profile row
         SurfaceCard {
-            val s = AppModel.summary.collectAsState().value
-            SettingsRow(Icons.Rounded.AccountBalanceWallet, "Budget & income",
-                s?.let { "${rm(it.totalBudget)} a month · ${it.lines.size} lines" + (it.monthlyIncome?.let { inc -> " · income ${rm(inc)}" } ?: "") }
-                    ?: "Set your income and budget lines",
-                onClick = onOpenBudget)
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val name = Graph.prefs.ownNames.firstOrNull()?.split(" ")?.let { w -> w.getOrNull(1) ?: w.first() }
+                    ?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "You"
+                Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(name.take(1), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium)
+                    Text(summary?.let { "${rm(it.totalSpent)} spent this month" } ?: "Not connected yet",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val synced = pending == 0 && summary != null
+                Row(Modifier.background(if (synced) sem.success.copy(alpha = 0.12f) else sem.warningContainer, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(if (synced) sem.success else sem.warning, CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (synced) "Synced" else if (pending > 0) "$pending waiting" else "Offline",
+                        style = MaterialTheme.typography.labelMedium, color = if (synced) sem.success else sem.warning)
+                }
+            }
         }
 
-        SectionHeader("Tracking")
-        SurfaceCard {
-            SettingsRow(Icons.Rounded.Notifications, "Notification access",
-                if (access) "On — reading payment notifications" else "Off — nothing is being tracked",
-                tint = if (access) sem.success else MaterialTheme.colorScheme.error) { openNotificationAccess(ctx) }
-            Divider()
-            SettingsRow(Icons.Rounded.Apps, "Payment apps", "${sources.count { it.enabled }} apps tracked", onClick = onOpenSources)
-            Divider()
-            SettingsRow(Icons.Rounded.Person, "Own names",
-                Graph.prefs.ownNames.joinToString().ifEmpty { "Not set — transfers to yourself count as spending" },
-                tint = if (Graph.prefs.ownNames.isEmpty()) sem.warning else MaterialTheme.colorScheme.primary) { namesDialog = true }
-            Divider()
-            SettingsRow(Icons.Rounded.BatteryChargingFull, "Battery", "Set to “Unrestricted” so Samsung doesn't stop tracking") { openAppDetails(ctx) }
+        // Appearance
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(Triple("light", "Light", Icons.Rounded.LightMode), Triple("dark", "Dark", Icons.Rounded.DarkMode),
+                Triple("system", "Phone", Icons.Rounded.PhoneAndroid)).forEach { (key, label, icon) ->
+                val on = mode == key
+                Row(
+                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (on) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent)
+                        .clickable { AppModel.setTheme(key) },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, null, Modifier.size(16.dp), tint = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
 
-        SectionHeader("Reminders")
-        SurfaceCard {
+        if (!access) {
+            Banner(Icons.Rounded.NotificationsOff, "Notification access is off — nothing is being tracked.",
+                MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, "Turn on") { openNotificationAccess(ctx) }
+        }
+
+        GridSection("Tracking") {
+            Tile(Icons.Rounded.Apps, "Payment apps", Color(0xFF0F766E), onClick = onOpenSources)
+            Tile(Icons.Rounded.NotificationsActive, "Reminders", Color(0xFF1D4ED8)) { dialog = "reminders" }
+            Tile(Icons.Rounded.BugReport, "Notification log", Color(0xFF475569), onClick = onOpenLog)
+            Tile(Icons.Rounded.Notifications, "Notification access", if (access) sem.success else MaterialTheme.colorScheme.error,
+                badge = if (access) "ON" else "OFF") { openNotificationAccess(ctx) }
+            Tile(Icons.Rounded.BatteryChargingFull, "Battery", Color(0xFFD97706)) { openAppDetails(ctx) }
+        }
+        GridSection("Money") {
+            Tile(Icons.Rounded.AccountBalanceWallet, "Budget & income", Color(0xFFB45309), onClick = onOpenBudget)
+            Tile(Icons.Rounded.Category, "Categories", Color(0xFFEA580C), onClick = onOpenBudget)
+            if (onOpenInstalments != null) Tile(Icons.Rounded.CalendarMonth, "Instalments", Color(0xFF9333EA), onClick = onOpenInstalments)
+            Tile(Icons.Rounded.Person, "Own names", Color(0xFFBE185D)) { dialog = "names" }
+        }
+        GridSection("App") {
+            Tile(Icons.Rounded.Fingerprint, "App lock", Color(0xFF0F172A).takeIf { mode != "dark" } ?: Color(0xFFCBD5E1),
+                badge = if (lockOn) "ON" else null) { dialog = "lock" }
+            Tile(Icons.Rounded.SystemUpdate, "Updates", Color(0xFF0F766E)) { dialog = "updates" }
+            Tile(Icons.Rounded.Key, "Sync & token", Color(0xFF475569)) { dialog = "sync" }
+        }
+        Text("Douitrack ${BuildConfig.VERSION_NAME} · OTP / TAC / PIN messages are never stored.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 16.dp))
+    }
+
+    when (dialog) {
+        "reminders" -> {
             var wallet by remember { mutableStateOf(Graph.prefs.walletReminder) }
             var evening by remember { mutableStateOf(Graph.prefs.eveningReminder) }
-            SettingsRow(Icons.Rounded.QrCode2, "Samsung Wallet nudge", "After a Samsung Wallet QR payment MAE doesn't report, remind me to add it",
-                trailing = { Switch(checked = wallet, onCheckedChange = { wallet = it; Graph.prefs.walletReminder = it }) }) {
-                wallet = !wallet; Graph.prefs.walletReminder = wallet
-            }
-            Divider()
-            SettingsRow(Icons.Rounded.NightsStay, "Evening check-in", "9 pm: today's total and a quick way to add anything missed",
-                trailing = { Switch(checked = evening, onCheckedChange = { evening = it; Graph.prefs.eveningReminder = it }) }) {
-                evening = !evening; Graph.prefs.eveningReminder = evening
-            }
-            if (!my.douitrack.notif.Reminders.canPost(ctx)) {
-                Divider()
-                SettingsRow(Icons.Rounded.NotificationsOff, "Notifications are off for Douitrack", "Reminders can't show until you allow them",
-                    tint = MaterialTheme.colorScheme.error) { openAppDetails(ctx) }
+            var weekly by remember { mutableStateOf(Graph.prefs.weeklySummary) }
+            SimpleDialog("Reminders", onDismiss = { dialog = null }) {
+                SwitchRow("Samsung Wallet nudge", "After a QR payment MAE doesn't report", wallet) { wallet = it; Graph.prefs.walletReminder = it }
+                SwitchRow("Evening check-in", "9 pm: today's total and anything missed", evening) { evening = it; Graph.prefs.eveningReminder = it }
+                SwitchRow("Weekly summary", "Sunday 8 pm: your week at a glance", weekly) { weekly = it; Graph.prefs.weeklySummary = it }
+                if (!my.douitrack.notif.Reminders.canPost(ctx)) TextButton(onClick = { openAppDetails(ctx) }) { Text("Notifications are off for Douitrack — allow them") }
             }
         }
-
-        SectionHeader("Sync")
-        SurfaceCard {
-            SettingsRow(Icons.Rounded.Key, "Ingest token", if (Graph.prefs.token.isEmpty()) "Not set" else "Saved securely on this phone") { tokenDialog = true }
-            Divider()
-            SettingsRow(Icons.Rounded.Sync, "Sync now",
-                if (pending > 0) "$pending waiting to upload" + (Graph.prefs.lastUploadError?.let { " · $it" } ?: "") else "Everything is up to date",
-                trailing = null) {
-                UploadWorker.enqueue(ctx); scope.launch { AppModel.refresh() }
+        "names" -> {
+            var names by remember { mutableStateOf(Graph.prefs.ownNames.joinToString(", ")) }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("Own names") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Payments or transfers to these names are your own money moving — not spending. Use your full name as your bank shows it.",
+                            style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(names, { names = it }, singleLine = true, placeholder = { Text("MUHAMMAD ADIB AHNAF") },
+                            shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = { TextButton(onClick = {
+                    Graph.prefs.ownNames = names.split(",").map { it.trim() }.filter { it.isNotEmpty() }; Graph.invalidateParser(); dialog = null
+                }) { Text("Save") } },
+                dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
+            )
+        }
+        "lock" -> SimpleDialog("App lock", onDismiss = { dialog = null }) {
+            val available = canUseAppLock(ctx)
+            Text(if (available) "Ask for your fingerprint, face or phone PIN when opening Douitrack (after 1 minute away)."
+                else "Set up a fingerprint, face or screen lock on your phone first.", style = MaterialTheme.typography.bodySmall)
+            SwitchRow("Lock Douitrack", null, lockOn, enabled = available) { want ->
+                val act = ctx as? androidx.fragment.app.FragmentActivity ?: return@SwitchRow
+                authenticate(act, if (want) "Turn on app lock" else "Turn off app lock") { Graph.prefs.appLock = want; lockOn = want }
             }
         }
-
-        SectionHeader("Help")
-        SurfaceCard {
-            SettingsRow(Icons.Rounded.BugReport, "Notification log", "See what was captured, skipped or dropped", onClick = onOpenLog)
+        "updates" -> SimpleDialog("Updates", onDismiss = { dialog = null }) {
+            Text("You have ${BuildConfig.VERSION_NAME}. New versions also arrive as a notification.", style = MaterialTheme.typography.bodySmall)
+            UpdateBanner(auto = false)
         }
-
-        SectionHeader("About")
-        SurfaceCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Douitrack ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)
-                Text("OTP / TAC / PIN notifications are dropped and never stored.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                UpdateBanner(auto = false)
-            }
+        "sync" -> SimpleDialog("Sync & token", onDismiss = { dialog = null }) {
+            Text(if (pending > 0) "$pending waiting to upload" + (Graph.prefs.lastUploadError?.let { " · $it" } ?: "") else "Everything is uploaded.",
+                style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { UploadWorker.enqueue(ctx); scope.launch { AppModel.refresh() } }) { Text("Sync now") }
+            HorizontalDivider()
+            TokenField()
         }
-        Spacer(Modifier.height(32.dp))
     }
+}
 
-    if (tokenDialog) {
-        AlertDialog(
-            onDismissRequest = { tokenDialog = false },
-            title = { Text("Ingest token") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("The value saved as INGEST_TOKEN in Supabase → Edge Functions → Secrets.", style = MaterialTheme.typography.bodySmall)
-                    TokenField()
-                }
-            },
-            confirmButton = { TextButton(onClick = { tokenDialog = false }) { Text("Done") } },
-        )
+@Composable
+private fun GridSection(title: String, tiles: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(), maxItemsInEachRow = 3,
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) { tiles() }
     }
-    if (namesDialog) {
-        var names by remember { mutableStateOf(Graph.prefs.ownNames.joinToString(", ")) }
-        AlertDialog(
-            onDismissRequest = { namesDialog = false },
-            title = { Text("Own names") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Payments or transfers to these names are moving your own money — tracked as “Transfer - own”, not spending. Use your full name as your bank shows it.",
-                        style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(names, { names = it }, singleLine = true, placeholder = { Text("MUHAMMAD ADIB AHNAF") },
-                        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
-                    Text("Separate several names with commas.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    Graph.prefs.ownNames = names.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    Graph.invalidateParser(); namesDialog = false
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { namesDialog = false }) { Text("Cancel") } },
-        )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.FlowRowScope.Tile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, badge: String? = null, onClick: () -> Unit,
+) {
+    Box(
+        Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(20.dp)).background(LocalSemantic.current.card).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 6.dp)) {
+            Box(Modifier.size(38.dp).background(tint.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+        }
+        if (badge != null) Text(badge, style = MaterialTheme.typography.labelSmall, color = tint,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+    }
+}
+
+@Composable
+private fun SimpleDialog(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

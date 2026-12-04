@@ -85,4 +85,6 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.security.crypto)
     implementation(libs.coroutines.android)
+    implementation(libs.mlkit.text)      // on-device text recognition (model via Google Play services, keeps the APK small)
+    implementation(libs.biometric)       // app lock
 }

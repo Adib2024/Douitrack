@@ -90,12 +90,16 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** true when the app is drawn dark (from the Appearance setting, or the phone's). */
+val LocalDark = staticCompositionLocalOf { false }
+
+/** mode: "system" (follow the phone), "light" or "dark". */
 @Composable
-fun DouitrackTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun DouitrackTheme(mode: String = "system", content: @Composable () -> Unit) {
+    val dark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val semantic = if (dark) Semantic(Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFF3A2A0A), Color(0xFF141E23))
     else Semantic(Color(0xFF059669), Color(0xFFD97706), Color(0xFFFEF3C7), Color.White)
-    CompositionLocalProvider(LocalSemantic provides semantic) {
+    CompositionLocalProvider(LocalSemantic provides semantic, LocalDark provides dark) {
         MaterialTheme(colorScheme = if (dark) Dark else Light, typography = Type, shapes = AppShapes, content = content)
     }
 }

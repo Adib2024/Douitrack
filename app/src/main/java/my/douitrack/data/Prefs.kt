@@ -94,6 +94,19 @@ class Prefs(context: Context) {
         get() = plain.getBoolean("apps_chosen", false)
         set(v) = plain.edit().putBoolean("apps_chosen", v).apply()
 
+    /** "system" | "light" | "dark" */
+    var weeklySummary: Boolean
+        get() = plain.getBoolean("weekly_summary", true)
+        set(v) = plain.edit().putBoolean("weekly_summary", v).apply()
+
+    var themeMode: String
+        get() = plain.getString("theme_mode", "system") ?: "system"
+        set(v) = plain.edit().putString("theme_mode", v).apply()
+
+    var appLock: Boolean
+        get() = plain.getBoolean("app_lock", false)
+        set(v) = plain.edit().putBoolean("app_lock", v).apply()
+
     var lastNotifiedUpdate: String?
         get() = plain.getString("last_notified_update", null)
         set(v) = plain.edit().putString("last_notified_update", v).apply()

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -181,7 +182,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
 /** Manual entry, mostly cash. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash") {
+fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var amount by remember { mutableStateOf("") }
@@ -197,7 +198,12 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash") {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
-            Text("Add expense", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Add expense", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (onScan != null) OutlinedButton(onClick = onScan) {
+                    Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("From screenshot")
+                }
+            }
             Spacer(Modifier.height(16.dp))
             // Big centred amount — the one thing that matters.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

@@ -37,6 +37,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share a screenshot/receipt to Douitrack to add the payments on it -->
+            <intent-filter android:label="Add to Douitrack">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
             <!-- Setup link: douitrack://setup (token comes as an extra from the setup page) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -45,6 +52,11 @@
                 <data android:scheme="douitrack" android:host="setup" />
             </intent-filter>
         </activity>
+
+        <!-- Ask Google Play services to fetch the text-recognition model at install, so the first scan is instant. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

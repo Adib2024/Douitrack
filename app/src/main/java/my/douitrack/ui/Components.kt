@@ -123,17 +123,20 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
         Column(Modifier.weight(1f)) {
             Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val meta = buildList {
+                if (t.pending) add("Waiting to sync")
                 t.original?.let { add(it) }
                 add(t.category)
-                t.source?.let { add(it) }
                 if (showDate) add(dayLabel(t.date))
             }.joinToString(" · ")
-            Text(
-                if (t.pending) "Waiting to sync · $meta" else meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (t.category == my.douitrack.parser.Categories.UNVERIFIED) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (t.category == my.douitrack.parser.Categories.UNVERIFIED) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                t.source?.let { Spacer(Modifier.width(6.dp)); SourceChip(it) }
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {

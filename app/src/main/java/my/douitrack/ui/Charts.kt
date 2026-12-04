@@ -52,7 +52,7 @@ import java.time.LocalDate
  * light #14B8A6 → #134E4A (light end 2.49:1 vs white); dark #115E59 → #99F6E4 (2.23:1 vs #141E23).
  */
 @Composable
-fun heatRamp(): List<Color> = if (isSystemInDarkTheme())
+fun heatRamp(): List<Color> = if (my.douitrack.ui.theme.LocalDark.current)
     listOf(Color(0xFF115E59), Color(0xFF0D9488), Color(0xFF2DD4BF), Color(0xFF99F6E4))
 else listOf(Color(0xFF14B8A6), Color(0xFF0D9488), Color(0xFF0F766E), Color(0xFF134E4A))
 
