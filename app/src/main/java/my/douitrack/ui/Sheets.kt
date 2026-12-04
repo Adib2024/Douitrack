@@ -230,10 +230,10 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
             Text("Add expense", style = MaterialTheme.typography.titleLarge)
             if (onScan != null || onCamera != null) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onCamera != null) Button(onClick = onCamera, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Scan receipt")
+                    Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Receipt", maxLines = 1)
                 }
                 if (onScan != null) OutlinedButton(onClick = onScan, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("From screenshot")
+                    Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Screenshot", maxLines = 1)
                 }
             }
             Spacer(Modifier.height(16.dp))
