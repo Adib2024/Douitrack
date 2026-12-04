@@ -262,7 +262,11 @@ class MainActivity : FragmentActivity() {
                             Sub.BUDGET -> BudgetScreen(pad, onBack = back)
                             Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = back)
                             Sub.WEEKLY -> WeeklyScreen(pad, onBack = { sub = Sub.NONE })
-                            Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = { scanUris.value = null; sub = Sub.NONE })
+                            Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = {
+                                scanUris.value = null; sub = Sub.NONE
+                                // Camera photos of receipts are only needed for the scan.
+                                java.io.File(cacheDir, "receipts").listFiles()?.forEach { it.delete() }
+                            })
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList,
