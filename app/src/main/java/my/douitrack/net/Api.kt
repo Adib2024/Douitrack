@@ -46,6 +46,13 @@ class Api(private val token: () -> String) {
         }
     }
 
+    /**
+     * The server only needs the wording (for display and matching), not card / account / reference numbers:
+     * "ending 4059" -> "ending ••••". Money amounts ("RM 1,234.50", "USD 21.60") are left alone.
+     */
+    internal fun maskDigits(raw: String): String =
+        Regex("(?<![\\d.,/-])(?<!RM\\s)(?<!RM)(?<![A-Z]{3}\\s)\\d{4,}(?![\\d.,/-]\\d)").replace(raw) { "•".repeat(it.value.length.coerceAtMost(8)) }
+
     /** Returns id -> category as decided by the server. */
     suspend fun ingest(txns: List<LocalTxn>): Map<String, String> {
         val arr = JSONArray()
@@ -54,7 +61,7 @@ class Api(private val token: () -> String) {
                 put("id", t.id); put("date", t.date); put("amount", t.amount)
                 put("merchant", t.merchant ?: JSONObject.NULL); put("category", t.category)
                 put("source", t.source ?: JSONObject.NULL); put("note", t.note ?: JSONObject.NULL)
-                put("origin", t.origin); put("raw", t.raw ?: JSONObject.NULL)
+                put("origin", t.origin); put("raw", t.raw?.let(::maskDigits) ?: JSONObject.NULL)
                 if (t.currency != null && t.foreignAmount != null) { put("currency", t.currency); put("foreign_amount", t.foreignAmount) }
             })
         }
