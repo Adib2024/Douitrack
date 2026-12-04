@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BugReport
@@ -111,7 +112,7 @@ fun TokenField(onSaved: (Boolean) -> Unit = {}) {
 }
 
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit) {
+fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val access = rememberOnResume { hasNotificationAccess(ctx) }
@@ -123,6 +124,15 @@ fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onO
 
     Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+
+        SectionHeader("Budget")
+        SurfaceCard {
+            val s = AppModel.summary.collectAsState().value
+            SettingsRow(Icons.Rounded.AccountBalanceWallet, "Budget & income",
+                s?.let { "${rm(it.totalBudget)} a month · ${it.lines.size} lines" + (it.monthlyIncome?.let { inc -> " · income ${rm(inc)}" } ?: "") }
+                    ?: "Set your income and budget lines",
+                onClick = onOpenBudget)
+        }
 
         SectionHeader("Tracking")
         SurfaceCard {

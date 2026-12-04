@@ -70,7 +70,7 @@ import java.util.UUID
 @Composable
 private fun CategoryGrid(selected: String, onSelect: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Categories.ALL.forEach { c ->
+        catalog().map { it.category }.forEach { c ->
             val v = categoryVisual(c)
             FilterChip(
                 selected = selected == c, onClick = { onSelect(c) },
@@ -93,7 +93,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
     var err by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showRaw by remember { mutableStateOf(false) }
-    val line = Categories.BUDGET_LINE[cat]
+    val line = lineOf(cat)
 
     fun close() = scope.launch { state.hide(); onDismiss() }
 
@@ -104,8 +104,8 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(t.title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
-                Text(rm(t.amount, sign = true), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.8f),
-                    color = if (t.amount < 0) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
+                Text(t.signedText, style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.8f),
+                    color = if (t.amount < 0 || t.isIncome) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
                 t.original?.let { Text("$it · converted at that day's rate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(listOfNotNull(dayLabel(t.date), t.source, t.origin?.takeIf { it != "notif" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -113,7 +113,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(20.dp))
             Text("Category", style = MaterialTheme.typography.titleSmall)
-            Text(if (line != null) "Counts toward $line" else "Tracked, not counted in budget",
+            Text(when { cat == Categories.INCOME -> "Money in — counts toward income"; line != null -> "Counts toward $line"; else -> "Tracked, not counted in budget" },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             CategoryGrid(cat) { cat = it }

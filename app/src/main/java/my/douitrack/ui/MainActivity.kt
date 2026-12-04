@@ -51,7 +51,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
-private enum class Sub { NONE, SOURCES, LOG }
+private enum class Sub { NONE, SOURCES, LOG, BUDGET }
 
 class MainActivity : ComponentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
@@ -155,12 +155,13 @@ class MainActivity : ComponentActivity() {
                         when (s) {
                             Sub.SOURCES -> SourcesScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.BUDGET -> BudgetScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
-                                    onOpenInsights = { tab = Tab.INSIGHTS }, listState = homeList)
+                                    onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it })
-                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG })
+                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET })
                             }
                         }
                     }

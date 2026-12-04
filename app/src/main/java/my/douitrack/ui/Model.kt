@@ -28,17 +28,40 @@ data class TxnRow(
     val original: String? get() = if (currency != null && currency != "MYR" && foreignAmount != null)
         String.format(Locale.US, "%s %,.2f", currency, kotlin.math.abs(foreignAmount)) else null
     val title get() = merchant ?: note ?: category
+    val isIncome get() = category == Categories.INCOME
+    /** "+RM 1,000.00" for income and refunds, "−RM 8.90" for spending. */
+    val signedText get() = if (isIncome) "+" + rm(amount) else rm(amount, sign = true)
     val counted get() = countsTowardBudget(category)
 }
 
-/** Same rule as the server: known out-of-budget categories don't count; unknown ones fall into Lain-lain. */
-fun countsTowardBudget(category: String): Boolean =
-    !Categories.BUDGET_LINE.containsKey(category) || Categories.BUDGET_LINE[category] != null
+/** One category and the budget line it counts toward (null = tracked, not counted). */
+data class CatInfo(val category: String, val line: String?, val custom: Boolean = false)
+
+private val defaultCatalog = Categories.BUDGET_LINE.map { (c, l) -> CatInfo(c, l) }
+
+/** This person's categories (built-ins in the usual order, then their own), from the server. */
+fun catalog(): List<CatInfo> {
+    val fromServer = AppModel.summary.value?.categories.orEmpty()
+    val list = fromServer.ifEmpty { defaultCatalog }
+    return list.sortedWith(compareBy({ if (Categories.ALL.contains(it.category)) Categories.ALL.indexOf(it.category) else 1000 }, { it.category }))
+}
+
+fun lineOf(category: String): String? = catalog().firstOrNull { it.category == category }?.line
+
+/** Same rule as the server: income and unassigned categories don't count; unknown ones fall into a line. */
+fun countsTowardBudget(category: String): Boolean {
+    if (category == Categories.INCOME) return false
+    val c = catalog().firstOrNull { it.category == category } ?: return true
+    return c.line != null
+}
 
 data class Summary(
     val month: String, val lines: List<Line>, val totalSpent: Double, val totalBudget: Double,
     val today: Double, val week: Double, val outOfBudget: Double, val recent: List<TxnRow>,
+    val incomeTotal: Double = 0.0, val monthlyIncome: Double? = null, val categories: List<CatInfo> = emptyList(),
 ) {
+    /** Income for the month: what actually came in, else the expected monthly income. */
+    val income: Double? get() = if (incomeTotal > 0) incomeTotal else monthlyIncome
     val left get() = totalBudget - totalSpent
 }
 
@@ -62,6 +85,11 @@ fun parseSummary(j: JSONObject) = Summary(
     totalSpent = j.getDouble("totalSpent"), totalBudget = j.getDouble("totalBudget"),
     today = j.getDouble("todayTotal"), week = j.getDouble("weekTotal"), outOfBudget = j.getDouble("outOfBudget"),
     recent = j.getJSONArray("recent").objects().map(::txnFromJson),
+    incomeTotal = j.optDouble("incomeTotal", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+    monthlyIncome = if (j.has("monthlyIncome") && !j.isNull("monthlyIncome")) j.getDouble("monthlyIncome") else null,
+    categories = j.optJSONArray("categories")?.objects()?.map {
+        CatInfo(it.getString("category"), it.str("line"), it.optBoolean("custom", false))
+    }.orEmpty(),
 )
 
 /** App-wide state for the dashboard, shared by Home and the edit sheet. */

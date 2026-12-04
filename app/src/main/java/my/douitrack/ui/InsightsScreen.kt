@@ -162,6 +162,27 @@ private fun Headline(d: InsightsData) {
                 }
             }
         }
+        val s = AppModel.summary.collectAsState().value
+        val inc = s?.income
+        if (inc != null && inc > 0 && d.month == YearMonth.from(today())) {
+            val saved = inc - d.total
+            SurfaceCard {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (s.incomeTotal > 0) "Income this month" else "Expected income", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(rm(inc), style = Money.Medium)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(if (saved >= 0) "Saved so far" else "Over income", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(rm(kotlin.math.abs(saved)), style = Money.Medium, color = if (saved >= 0) sem.success else MaterialTheme.colorScheme.error)
+                        if (saved >= 0) Text("${(saved / inc * 100).toInt()}% of income", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MiniStat("Daily average", rm(d.average), "budget ${rm(d.dailyBudget)}", Modifier.weight(1f))
             MiniStat("Highest day", d.highest?.let { rm(it.total) } ?: "—", d.highest?.let { dayLabel(it.date.toString()) } ?: "no spending yet", Modifier.weight(1f))

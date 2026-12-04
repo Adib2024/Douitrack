@@ -16,6 +16,8 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -52,6 +54,7 @@ private val categoryVisuals = mapOf(
     Categories.RENT to Visual(Icons.Rounded.Home, Color(0xFF8B5CF6)),
     Categories.TRANSFER_OWN to Visual(Icons.Rounded.SwapHoriz, Color(0xFF0F766E)),
     Categories.INVESTMENT to Visual(Icons.AutoMirrored.Rounded.ShowChart, Color(0xFF059669)),
+    Categories.INCOME to Visual(Icons.Rounded.Payments, Color(0xFF059669)),
 )
 
 private val lineVisuals = mapOf(
@@ -62,8 +65,12 @@ private val lineVisuals = mapOf(
     "Kereta & kesihatan" to Visual(Icons.Rounded.DirectionsCar, Color(0xFFE11D48)),
 )
 
-fun categoryVisual(category: String): Visual = categoryVisuals[category] ?: Visual(Icons.Rounded.MoreHoriz, Color(0xFF64748B))
-fun lineVisual(line: String): Visual = lineVisuals[line] ?: Visual(Icons.Rounded.MoreHoriz, Color(0xFF64748B))
+/** Custom categories/lines get a tag icon in one of a few calm hues, stable per name. */
+private val customHues = listOf(Color(0xFF0F766E), Color(0xFF2563EB), Color(0xFF9333EA), Color(0xFFDB2777), Color(0xFFD97706), Color(0xFF0891B2))
+private fun customVisual(name: String) = Visual(Icons.AutoMirrored.Rounded.Label, customHues[Math.floorMod(name.lowercase().hashCode(), customHues.size)])
+
+fun categoryVisual(category: String): Visual = categoryVisuals[category] ?: customVisual(category)
+fun lineVisual(line: String): Visual = lineVisuals[line] ?: customVisual(line)
 
 /** Soft tinted circle with a coloured icon — the visual anchor of every list row. */
 @Composable

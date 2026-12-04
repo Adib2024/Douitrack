@@ -57,6 +57,7 @@ object Categories {
     const val RENT = "Rent"
     const val TRANSFER_OWN = "Transfer - own"
     const val INVESTMENT = "Investment"
+    const val INCOME = "Income"
 
     /** category -> budget line; null = out of budget (tracked, not counted). */
     val BUDGET_LINE: Map<String, String?> = linkedMapOf(
@@ -65,7 +66,7 @@ object Categories {
         SUBS to "Bil & langganan", BILLS to "Bil & langganan",
         SHOPPING to "Lain-lain", MISC to "Lain-lain", UNVERIFIED to "Lain-lain",
         CAR to "Kereta & kesihatan", MEDICAL to "Kereta & kesihatan",
-        TRAVEL to null, RENT to null, TRANSFER_OWN to null, INVESTMENT to null,
+        TRAVEL to null, RENT to null, TRANSFER_OWN to null, INVESTMENT to null, INCOME to null,
     )
 
     val ALL: List<String> = BUDGET_LINE.keys.toList()

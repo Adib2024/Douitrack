@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,8 @@ import java.time.YearMonth
 @Composable
 fun HomeScreen(
     contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onSeeAll: (String?) -> Unit,
-    onOpenInsights: () -> Unit = {}, listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    onOpenInsights: () -> Unit = {}, onOpenBudget: () -> Unit = {},
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,6 +83,7 @@ fun HomeScreen(
                 Column {
                     UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp))
                     TrackAppSuggestion(Modifier.padding(bottom = 12.dp))
+                    SetupBudgetCard(summary, onOpenBudget, Modifier.padding(bottom = 12.dp))
                 }
             },
         )
@@ -226,6 +229,16 @@ private fun Hero(s: Summary) {
                 Text("Spent ${rm(s.totalSpent)}", color = Color.White.copy(alpha = 0.85f), style = Money.Small, modifier = Modifier.weight(1f))
                 Text("Budget ${rmShort(s.totalBudget)}", color = Color.White.copy(alpha = 0.85f), style = Money.Small)
             }
+            s.income?.let { inc ->
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.18f)))
+                Spacer(Modifier.height(10.dp))
+                Row {
+                    Text((if (s.incomeTotal > 0) "Income " else "Expected income ") + rm(inc), color = Color.White.copy(alpha = 0.85f), style = Money.Small, modifier = Modifier.weight(1f))
+                    val saved = inc - s.totalSpent
+                    Text(if (saved >= 0) "Saved ${rm(saved)}" else "${rm(-saved)} over income", color = Color.White, style = Money.Small)
+                }
+            }
         }
     }
 }
@@ -283,5 +296,23 @@ private fun HeroSkeleton() {
             repeat(3) { Skeleton(Modifier.weight(1f).height(64.dp), RoundedCornerShape(24.dp)) }
         }
         Skeleton(Modifier.fillMaxWidth().height(260.dp), RoundedCornerShape(24.dp))
+    }
+}
+
+/** First-run nudge for people who haven't set their income/budget yet (e.g. a new family member). */
+@Composable
+private fun SetupBudgetCard(s: Summary?, onOpenBudget: () -> Unit, modifier: Modifier = Modifier) {
+    var hidden by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Graph.prefs.budgetSetupDismissed) }
+    if (s == null || s.monthlyIncome != null || hidden) return
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Make the budget yours", style = MaterialTheme.typography.titleSmall)
+            Text("Enter your monthly income and Douitrack suggests a budget you can adjust — lines, amounts and categories.",
+                style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.TextButton(onClick = { Graph.prefs.budgetSetupDismissed = true; hidden = true }) { Text("Later") }
+                androidx.compose.material3.Button(onClick = onOpenBudget) { Text("Set up budget") }
+            }
+        }
     }
 }

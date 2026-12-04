@@ -82,5 +82,17 @@ class Api(private val token: () -> String) {
 
     suspend fun summary(): String = call("GET", "summary")
 
+    /** Replace this person's budget: income, lines (in order) and category -> line mapping. */
+    suspend fun saveBudget(income: Double?, lines: List<Pair<String, Double>>, categories: List<Triple<String, String?, Boolean>>) {
+        val body = JSONObject().apply {
+            put("income", income ?: JSONObject.NULL)
+            put("lines", JSONArray().apply { lines.forEach { (n, m) -> put(JSONObject().put("line", n).put("monthly", m)) } })
+            put("categories", JSONArray().apply {
+                categories.forEach { (c, l, custom) -> put(JSONObject().put("category", c).put("line", l ?: JSONObject.NULL).put("custom", custom)) }
+            })
+        }
+        call("PUT", "budget", body.toString())
+    }
+
     suspend fun txns(month: String): String = call("GET", "txns?month=" + URLEncoder.encode(month, "UTF-8"))
 }

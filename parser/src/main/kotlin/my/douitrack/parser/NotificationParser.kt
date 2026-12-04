@@ -36,9 +36,9 @@ class NotificationParser(
         val amount = money.myr ?: return ParseResult.Skipped("unsupported currency ${money.currency}")
         val lower = raw.lowercase(Locale.ROOT)
         val refund = REFUND.containsMatchIn(lower)
-        if (!refund && INCOMING.containsMatchIn(lower)) return ParseResult.Skipped("incoming money")
-        // Wallet/shopping apps advertise with amounts ("RM5 off!"); only confirmations are spending.
+        // Wallet/shopping apps advertise with amounts ("RM5 off!"); only confirmations are real.
         if (PROMO.containsMatchIn(lower) && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
+        if (!refund && INCOMING.containsMatchIn(lower)) return incoming(n, src, raw, lower, money)
         if (amount == 0.0) return ParseResult.Skipped("zero amount")
         if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
 
@@ -97,6 +97,34 @@ class NotificationParser(
     }
 
     @Suppress("UNUSED_PARAMETER")
+    /** Money in: recorded as Income, except card-bill credits, own-account moves and wallet reloads. */
+    private fun incoming(n: Notif, src: SourceApp, raw: String, lower: String, money: Money): ParseResult {
+        if (CARD.containsMatchIn(lower)) return ParseResult.Skipped("card payment received")
+        if (OWN_ACCOUNT.containsMatchIn(lower) || RELOAD.containsMatchIn(lower) || SAVINGS.containsMatchIn(lower))
+            return ParseResult.Skipped("own money moved")
+        val payer = PAYER.findAll(raw).mapNotNull { m -> m.groupValues[1].takeIf { it.isNotBlank() } }
+            .map { it.replace(Regex("\\s+"), " ").trim().trim('.', ',', ' ').take(80) }
+            .firstOrNull { !BAD_START.containsMatchIn(it) }
+        val p = payer?.lowercase(Locale.ROOT)
+        if (p != null && ownNames.any { it.isNotBlank() && p.contains(it.trim().lowercase(Locale.ROOT)) })
+            return ParseResult.Skipped("from own account")
+        val amount = money.myr ?: return ParseResult.Skipped("unsupported currency ${money.currency}")
+        val time = Instant.ofEpochMilli(n.postedAt).atZone(zone)
+        return ParseResult.Expense(
+            Txn(
+                id = dedupeId(n.packageName, amount, payer, time.format(MINUTE)),
+                date = time.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                amount = amount,
+                merchant = payer,
+                category = Categories.INCOME,
+                source = src.label ?: src.bank.label,
+                raw = raw,
+                currency = money.currency,
+                foreignAmount = if (money.currency == "MYR") null else money.value,
+            )
+        )
+    }
+
     private fun isOwnTransfer(lower: String, merchant: String?, isTransfer: Boolean): Boolean {
         if (OWN_ACCOUNT.containsMatchIn(lower)) return true
         // Paying a credit card from MAE/M2U: the card's own alerts already count the spending.
@@ -175,6 +203,8 @@ class NotificationParser(
         private val AT = Regex("\\b(?:at|di|@)\\s+(.+?)$STOP", RegexOption.IGNORE_CASE)
         private val TO = Regex("\\b(?:to|kepada)\\s+(.+?)$STOP", RegexOption.IGNORE_CASE)
         private val FROM = Regex("\\b(?:from|daripada|dari)\\s+(.+?)$STOP", RegexOption.IGNORE_CASE)
+        /** "from SYARIKAT ABC", "daripada SITI" — who sent the money. */
+        private val PAYER = Regex("\\b(?:from|daripada|dari|by|oleh)\\s+(.+?)(?=\\s+(?:to|into|ke|on|pada|via|ref|is|has|have|telah)\\b|[,;!\\n]|\\.(?:\\s|$)|$)", RegexOption.IGNORE_CASE)
         private val BAD_START = Regex("^(?:(?:your|you|anda|akaun anda|the|a)\\b|\\d)", RegexOption.IGNORE_CASE)
 
         fun isSensitive(text: String): Boolean = SENSITIVE.containsMatchIn(text)

@@ -85,6 +85,10 @@ class Prefs(context: Context) {
         get() = plain.getBoolean("asked_notif_perm", false)
         set(v) = plain.edit().putBoolean("asked_notif_perm", v).apply()
 
+    var budgetSetupDismissed: Boolean
+        get() = plain.getBoolean("budget_setup_dismissed", false)
+        set(v) = plain.edit().putBoolean("budget_setup_dismissed", v).apply()
+
     var lastUpdateCheck: Long
         get() = plain.getLong("last_update_check", 0L)
         set(v) = plain.edit().putLong("last_update_check", v).apply()

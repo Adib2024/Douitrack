@@ -138,16 +138,16 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                rm(t.amount, sign = true),
+                t.signedText,
                 style = Money.Medium,
                 color = when {
-                    t.amount < 0 -> sem.success
+                    t.amount < 0 || t.isIncome -> sem.success
                     !t.counted -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 },
             )
             if (t.pending) Icon(Icons.Rounded.CloudUpload, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (!t.counted) Text("not counted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (!t.counted && !t.isIncome) Text("not counted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

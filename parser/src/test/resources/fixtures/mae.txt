@@ -56,11 +56,17 @@ source: MAE
 ---
 package: com.maybank2u.life
 text: You've received RM1,000.00 from SYARIKAT ABC SDN BHD.
-expect: skipped
+expect: expense
+amount: 1000.00
+merchant: SYARIKAT ABC SDN BHD
+category: Income
 ---
 package: com.maybank2u.life
 text: Anda telah menerima RM20.00. Wang telah diterima daripada SITI.
-expect: skipped
+expect: expense
+amount: 20.00
+merchant: SITI
+category: Income
 ---
 package: com.maybank2u.life
 text: Your TAC for DuitNow transfer of RM50.00 to AHMAD is 123456. Do not share it.
@@ -171,3 +177,16 @@ package: com.maybank2u.life
 title: Maybank2u: Card Transaction
 text: You've just spent KRW 15,000 at SEOUL CAFE KOR with your MasterCard Ikhwan Platinum ending 1234.
 expect: skipped
+---
+# Money from my own name is not income (moving between my accounts)
+package: com.maybank2u.life
+text: You've received RM300.00 from ADIB BIN ABDULLAH via DuitNow.
+expect: skipped
+---
+# Salary
+package: com.maybank2u.life
+title: Maybank2u: Incoming
+text: Salary of RM2,500.00 has been credited to your account from SYARIKAT XYZ SDN BHD.
+expect: expense
+amount: 2500.00
+category: Income

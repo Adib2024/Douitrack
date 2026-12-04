@@ -106,7 +106,8 @@ fun ActivityScreen(
                 }
             }
             item {
-                val cats = all.map { it.category }.distinct().sortedBy { my.douitrack.parser.Categories.ALL.indexOf(it) }
+                val order = catalog().map { it.category }
+                val cats = all.map { it.category }.distinct().sortedBy { order.indexOf(it).let { i -> if (i < 0) 1000 else i } }
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("All") }) }
                     items(cats) { c ->
