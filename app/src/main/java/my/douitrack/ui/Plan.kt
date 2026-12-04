@@ -1,5 +1,6 @@
 package my.douitrack.ui
 
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.foundation.horizontalScroll
@@ -228,7 +229,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                 if (!showItems) {
                     val goals = d.first
                     if (goals.isEmpty()) item {
-                        EmptyState(Icons.Rounded.Savings, "Save toward something real",
+                        EmptyState(Icons.Rounded.Flag, "Save toward something real",
                             "A goal shows how far you are and how much to put aside each month. MAE Tabung top-ups can count automatically.",
                             action = "New goal", onAction = { newGoal = true })
                     } else {

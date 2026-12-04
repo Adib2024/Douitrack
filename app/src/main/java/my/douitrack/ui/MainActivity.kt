@@ -28,6 +28,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BarChart
@@ -58,7 +59,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     ACTIVITY("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
     ACCOUNTS("Accounts", Icons.Rounded.AccountBalanceWallet),
     INSIGHTS("Insights", Icons.Rounded.BarChart),
-    PLAN("Plan", Icons.Rounded.Savings),
+    PLAN("Plan", Icons.Rounded.Flag),
 }
 
 private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY }
