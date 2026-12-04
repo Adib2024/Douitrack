@@ -70,6 +70,7 @@ object Graph {
     suspend fun refreshSummary(): JSONObject {
         val text = api.summary()
         prefs.cachedSummary = text
+        runCatching { my.douitrack.widget.BudgetWidget.update(app) }
         val json = JSONObject(text)
         json.optJSONArray("rules")?.let { arr ->
             val rules = (0 until arr.length()).map {

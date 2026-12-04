@@ -21,12 +21,14 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
     override suspend fun doWork(): Result {
         val dao = Graph.db.txns()
+        var sent = false
         while (true) {
             val batch = dao.pending(100)
             if (batch.isEmpty()) break
             try {
                 val cats = Graph.api.ingest(batch)
                 batch.forEach { dao.markUploaded(it.id, cats[it.id] ?: it.category) }
+                sent = true
                 Graph.prefs.lastUploadError = null
             } catch (e: ApiException) {
                 dao.markFailed(batch.map { it.id }, e.message ?: "error")
@@ -40,6 +42,8 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
         }
         dao.pruneUploaded(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(90))
+        // New payment → the home screen widget shows the new "left today" right away.
+        if (sent && my.douitrack.widget.BudgetWidget.hasWidgets(applicationContext)) runCatching { Graph.refreshSummary() }
         return Result.success()
     }
 

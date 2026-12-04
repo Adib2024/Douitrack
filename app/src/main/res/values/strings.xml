@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Douitrack</string>
+    <string name="widget_description">Left to spend today and this month</string>
 </resources>
