@@ -26,6 +26,7 @@ class DouitrackApp : Application() {
         my.douitrack.notif.Reminders.ensureChannel(this)
         my.douitrack.work.EveningWorker.schedule(this)
         my.douitrack.work.UpdateCheckWorker.schedule(this)
+        my.douitrack.work.WeeklyWorker.schedule(this)
     }
 }
 

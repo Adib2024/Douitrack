@@ -60,12 +60,13 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
-private enum class Sub { NONE, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS }
+private enum class Sub { NONE, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY }
 
 class MainActivity : FragmentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
     private val openAdd = mutableStateOf<String?>(null)
     private val openHome = mutableStateOf(false)
+    private val openWeekly = mutableStateOf(false)
     /** Images shared to Douitrack (or picked) to read payments from. */
     private val scanUris = mutableStateOf<List<Uri>?>(null)
     /** App lock: true while the lock screen is showing. */
@@ -111,6 +112,10 @@ class MainActivity : FragmentActivity() {
         if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "update") {
             AppModel.updateRequested.value = true
             openHome.value = true
+            intent.removeExtra(Reminders.EXTRA_OPEN)
+        }
+        if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "weekly") {
+            openWeekly.value = true
             intent.removeExtra(Reminders.EXTRA_OPEN)
         }
         if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "add") {
@@ -164,6 +169,8 @@ class MainActivity : FragmentActivity() {
                 val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
                     if (uris.isNotEmpty()) scanUris.value = uris
                 }
+                val goWeekly = openWeekly.value
+                LaunchedEffect(goWeekly) { if (goWeekly) { sub = Sub.WEEKLY; openWeekly.value = false } }
                 val goHome = openHome.value
                 LaunchedEffect(goHome) { if (goHome) { tab = Tab.HOME; sub = Sub.NONE; openHome.value = false } }
                 val pendingAdd = openAdd.value
@@ -227,12 +234,13 @@ class MainActivity : FragmentActivity() {
                             Sub.LOG -> DebugScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.BUDGET -> BudgetScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.WEEKLY -> WeeklyScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = { scanUris.value = null; sub = Sub.NONE })
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
-                                Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it })
+                                Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY })
                                 Tab.PLAN -> PlanScreen(pad, itemDraft, onDraftUsed = { itemDraft = null })
                                 Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS })
                             }

@@ -24,6 +24,7 @@ object Reminders {
     private const val ID_WALLET = 1001
     private const val ID_EVENING = 1002
     private const val ID_INSTALMENT = 1004
+    private const val ID_WEEKLY = 1005
 
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
@@ -102,6 +103,21 @@ object Reminders {
         ctx, ID_INSTALMENT, "$what · part $part of $parts due tomorrow",
         "$amount will be charged — make sure there's enough in your account.", null,
     )
+
+    /** Opens the week screen. */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun weekly(ctx: Context, total: String, text: String) {
+        if (!canPost(ctx)) return
+        ensureChannel(ctx)
+        val pi = PendingIntent.getActivity(
+            ctx, ID_WEEKLY,
+            Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN, "weekly").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        NotificationManagerCompat.from(ctx).notify(ID_WEEKLY, NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_douitrack).setContentTitle("Your week: $total").setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
+    }
 
     fun walletNudge(ctx: Context) = post(
         ctx, ID_WALLET, "Paid with Samsung Wallet?",

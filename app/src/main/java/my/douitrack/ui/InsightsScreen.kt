@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingFlat
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -56,7 +57,7 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit) {
+fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onOpenWeek: () -> Unit = {}) {
     val thisMonth = YearMonth.from(today())
     var month by remember { mutableStateOf(thisMonth) }
     val initialBudget = AppModel.summary.value?.totalBudget ?: Categories.BUDGETS.values.sum()
@@ -109,6 +110,11 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit) {
 
             // ── Headline figures
             item { Headline(d) }
+            item {
+                SurfaceCard(Modifier.padding(top = 10.dp), onClick = onOpenWeek) {
+                    SettingsRow(Icons.Rounded.DateRange, "This week", "Week so far vs last week, day by day", onClick = onOpenWeek)
+                }
+            }
 
             // ── Calendar
             item { SectionHeader("Every day") }

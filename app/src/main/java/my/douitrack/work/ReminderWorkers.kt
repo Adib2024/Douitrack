@@ -106,3 +106,36 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         }
     }
 }
+
+/** Sunday ~8 pm: "Your week: RM X · RM Y less than last week · Makan was most". */
+class WeeklyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        if (!Graph.prefs.weeklySummary || Graph.prefs.token.isEmpty()) return Result.success()
+        val now = LocalDateTime.now(NotificationParser.MY_ZONE)
+        if (now.dayOfWeek != java.time.DayOfWeek.SUNDAY || now.hour < 18) return Result.success() // drift guard
+        val budget = runCatching { Graph.refreshSummary().optDouble("totalBudget") }.getOrNull()
+            ?.takeIf { !it.isNaN() } ?: my.douitrack.parser.Categories.BUDGETS.values.sum()
+        val w = runCatching { my.douitrack.ui.loadWeek(my.douitrack.ui.weekStart(now.toLocalDate()), budget) }.getOrNull() ?: return Result.retry()
+        val money = { v: Double -> String.format(Locale.US, "RM %,.2f", v) }
+        val vs = w.lastWeek?.takeIf { it > 0 }?.let { last ->
+            val d = w.total - last
+            if (d <= 0) "${money(-d)} less than last week" else "${money(d)} more than last week"
+        }
+        val top = w.byLine.firstOrNull()?.first?.let { "$it was most" }
+        Reminders.weekly(applicationContext, money(w.total), listOfNotNull(vs, top, "tap to see the details").joinToString(" · "))
+        return Result.success()
+    }
+
+    companion object {
+        /** Weekly, first run next Sunday ~20:00 Malaysia time. */
+        fun schedule(ctx: Context) {
+            val now = LocalDateTime.now(NotificationParser.MY_ZONE)
+            var next = now.toLocalDate().with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY)).atTime(20, 0)
+            if (!next.isAfter(now)) next = next.plusWeeks(1)
+            val req = PeriodicWorkRequestBuilder<WeeklyWorker>(7, TimeUnit.DAYS)
+                .setInitialDelay(Duration.between(now, next).toMinutes(), TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("weekly", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+    }
+}
