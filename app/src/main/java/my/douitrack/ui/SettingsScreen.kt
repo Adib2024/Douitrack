@@ -36,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
@@ -130,7 +132,7 @@ fun TokenField(onSaved: (Boolean) -> Unit = {}) {
 }
 
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}, onOpenInstalments: (() -> Unit)? = null) {
+fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onOpenLog: () -> Unit, onOpenBudget: () -> Unit = {}, onOpenInstalments: (() -> Unit)? = null, onOpenPlan: ((Int) -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val access = rememberOnResume { hasNotificationAccess(ctx) }
@@ -206,6 +208,10 @@ fun SettingsScreen(contentPadding: PaddingValues, onOpenSources: () -> Unit, onO
             Tile(Icons.Rounded.AccountBalanceWallet, "Budget & income", Color(0xFFB45309), onClick = onOpenBudget)
             Tile(Icons.Rounded.Category, "Categories", Color(0xFFEA580C), onClick = onOpenBudget)
             if (onOpenInstalments != null) Tile(Icons.Rounded.CalendarMonth, "Instalments", Color(0xFF9333EA), onClick = onOpenInstalments)
+            if (onOpenPlan != null) {
+                Tile(Icons.Rounded.AccountBalance, "Accounts", Color(0xFF0369A1)) { onOpenPlan(2) }
+                Tile(Icons.Rounded.Groups, "Split bills", Color(0xFFDB2777)) { onOpenPlan(3) }
+            }
             Tile(Icons.Rounded.Person, "Own names", Color(0xFFBE185D)) { dialog = "names" }
         }
         GridSection("App") {

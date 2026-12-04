@@ -162,6 +162,7 @@ class MainActivity : FragmentActivity() {
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
                 var openPlan by remember { mutableStateOf<String?>(null) }
                 var itemDraft by remember { mutableStateOf<TxnRow?>(null) }
+                var planSection by remember { mutableStateOf<Int?>(null) }
                 var adding by rememberSaveable { mutableStateOf(false) }
                 var addMethod by rememberSaveable { mutableStateOf("Cash") }
                 val shared = scanUris.value
@@ -247,8 +248,9 @@ class MainActivity : FragmentActivity() {
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY })
-                                Tab.PLAN -> PlanScreen(pad, itemDraft, onDraftUsed = { itemDraft = null })
-                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS })
+                                Tab.PLAN -> PlanScreen(pad, itemDraft, onDraftUsed = { itemDraft = null }, openSection = planSection, onSectionUsed = { planSection = null })
+                                Tab.SETTINGS -> SettingsScreen(pad, onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS },
+                                    onOpenPlan = { planSection = it; tab = Tab.PLAN })
                             }
                         }
                     }

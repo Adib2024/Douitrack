@@ -156,7 +156,7 @@ private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 // ── Screen ─────────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: () -> Unit) {
+fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: () -> Unit, openSection: Int? = null, onSectionUsed: () -> Unit = {}) {
     var section by rememberSaveable { mutableIntStateOf(0) } // 0 goals, 1 items, 2 accounts, 3 split
     val showItems = section == 1
     var accounts by remember { mutableStateOf<AccountsData?>(null) }
@@ -186,6 +186,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
         } catch (e: Exception) { err = friendlyError(e) }
         pulling = false
     }
+    LaunchedEffect(openSection) { if (openSection != null) { section = openSection; onSectionUsed() } }
     LaunchedEffect(itemDraft) { if (itemDraft != null) { section = 1; newItem = itemDraft; onDraftUsed() } }
 
     Box(Modifier.fillMaxSize().padding(contentPadding)) {
