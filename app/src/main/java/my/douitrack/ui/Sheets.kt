@@ -32,6 +32,10 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material3.Button
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +105,9 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
     var name by remember { mutableStateOf(t.merchant ?: "") }
     var amountText by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", kotlin.math.abs(t.amount))) }
     var editing by remember { mutableStateOf(false) }
+    var date by remember { mutableStateOf(t.date) }
+    var noteText by remember { mutableStateOf(t.note ?: "") }
+    var pickDate by remember { mutableStateOf(false) }
     var always by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -110,6 +117,8 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
     val newAmount = amountText.toDoubleOrNull()?.takeIf { it > 0 && it < 10_000_000 }?.let { if (t.amount < 0) -it else it }
     val nameChanged = name.trim().isNotEmpty() && name.trim() != (t.merchant ?: "")
     val amountChanged = newAmount != null && kotlin.math.abs(newAmount - t.amount) > 0.004
+    val dateChanged = date != t.date
+    val noteChanged = noteText.trim() != (t.note ?: "")
 
     fun close() = scope.launch { state.hide(); onDismiss() }
 
@@ -126,16 +135,41 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                 Text(listOfNotNull(dayLabel(t.date), t.source, t.origin?.takeIf { it != "notif" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 t.note?.let { Spacer(Modifier.height(6.dp)); Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
-                if (!t.isInstalment && !t.isSplit) TextButton(onClick = { editing = !editing }) {
-                    Text(if (editing) "Hide" else "Edit name & amount")
+                TextButton(onClick = { editing = !editing }) {
+                    Text(if (editing) "Hide" else "Edit details")
                 }
             }
             AnimatedVisibility(editing) {
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1.6f))
-                    OutlinedTextField(amountText, { v -> amountText = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text("RM") },
-                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!t.isInstalment && !t.isSplit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1.6f))
+                        OutlinedTextField(amountText, { v -> amountText = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text("RM") },
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    }
+                    OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text("Date: ${dayLabel(date)}")
+                    }
+                    OutlinedTextField(noteText, { noteText = it.take(500) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
                 }
+            }
+            if (pickDate) {
+                val zone = java.time.ZoneOffset.UTC
+                val picker = rememberDatePickerState(
+                    initialSelectedDateMillis = java.time.LocalDate.parse(date).atStartOfDay(zone).toInstant().toEpochMilli(),
+                    selectableDates = object : SelectableDates {
+                        override fun isSelectableDate(utcTimeMillis: Long) =
+                            !java.time.Instant.ofEpochMilli(utcTimeMillis).atZone(zone).toLocalDate().isAfter(today())
+                    },
+                )
+                DatePickerDialog(
+                    onDismissRequest = { pickDate = false },
+                    confirmButton = { TextButton(onClick = {
+                        picker.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+                        pickDate = false
+                    }) { Text("OK") } },
+                    dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+                ) { DatePicker(picker) }
             }
             Spacer(Modifier.height(20.dp))
             Text("Category", style = MaterialTheme.typography.titleSmall)
@@ -207,7 +241,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                     Text(if (confirmDelete) "Confirm" else "Delete")
                 }
                 Button(
-                    enabled = !busy && newAmount != null && (cat != t.category || always || paidWith != t.source || nameChanged || amountChanged),
+                    enabled = !busy && newAmount != null && (cat != t.category || always || paidWith != t.source || nameChanged || amountChanged || dateChanged || noteChanged),
                     onClick = {
                         busy = true
                         scope.launch {
@@ -216,9 +250,14 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                                 val local = if (t.pending) Graph.db.txns().pending(500).firstOrNull { it.id == t.id } else null
                                 val newName = name.trim().takeIf { nameChanged }
                                 val amt = newAmount?.takeIf { amountChanged }
+                                val newNote = if (noteChanged) noteText.trim() else null
+                                val newDate = date.takeIf { dateChanged }
                                 if (local != null) Graph.db.txns().upsert(local.copy(category = cat, source = newSource ?: local.source,
-                                    merchant = newName ?: local.merchant, amount = amt ?: local.amount))
-                                else Graph.api.updateTxn(t.id, category = cat, always = always, source = newSource, amount = amt, merchant = newName)
+                                    merchant = newName ?: local.merchant, amount = amt ?: local.amount, date = newDate ?: local.date,
+                                    note = if (noteChanged) newNote?.ifEmpty { null } else local.note))
+                                else Graph.api.updateTxn(t.id, category = cat, always = always, source = newSource, amount = amt, merchant = newName,
+                                    note = newNote, date = newDate)
+                                if (newSource != null) Graph.prefs.rememberPaidWith(newName ?: t.merchant, newSource)
                                 val ruleName = newName ?: t.merchant
                                 if (always && ruleName != null) {
                                     Graph.db.rules().upsert(RuleEntity(ruleName.lowercase().trim(), cat)); Graph.invalidateParser()
@@ -248,7 +287,10 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
     var category by remember { mutableStateOf(Categories.FOOD_MEALS) }
     var merchant by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var method by remember { mutableStateOf(initialMethod) }
+    var method by remember { mutableStateOf(if (initialMethod == "QR") "MAE QR" else initialMethod) }
+    var methodTouched by remember { mutableStateOf(false) }
+    // Same shop as before? Start with what you paid with last time.
+    LaunchedEffect(merchant) { if (!methodTouched) Graph.prefs.paidWithFor(merchant)?.let { method = it } }
     var daysAgo by remember { mutableLongStateOf(0L) }
     var refund by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
@@ -304,9 +346,9 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
                 }
             }
             Text("Paid with", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("QR", "Card", "Cash", "Other").forEach { m ->
-                    FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m) })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                paidWithOptions(method).forEach { m ->
+                    FilterChip(selected = method == m, onClick = { method = m; methodTouched = true }, label = { Text(m) })
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -326,10 +368,11 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
                             LocalTxn(
                                 id = "manual-" + UUID.randomUUID(), date = today().minusDays(daysAgo).toString(),
                                 amount = if (refund) -v else v, merchant = merchant.trim().ifEmpty { null },
-                                category = category, source = if (method == "QR") "MAE QR" else method,
+                                category = category, source = method,
                                 note = note.trim().ifEmpty { null }, origin = "manual",
                             )
                         )
+                        Graph.prefs.rememberPaidWith(merchant, method)
                         UploadWorker.enqueue(Graph.app)
                         state.hide(); onDismiss()
                     }

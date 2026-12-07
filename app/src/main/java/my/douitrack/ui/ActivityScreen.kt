@@ -55,6 +55,10 @@ fun ActivityScreen(
     var month by remember { mutableStateOf(YearMonth.from(today())) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
+    var payFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var allMonths by rememberSaveable { mutableStateOf(false) }
+    var found by remember { mutableStateOf<List<TxnRow>?>(null) }
+    var searching by remember { mutableStateOf(false) }
     var rows by remember { mutableStateOf(MonthRepo.cached(month)) }
     var pulling by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -72,12 +76,25 @@ fun ActivityScreen(
         loading = false; pulling = false
     }
 
-    val all = buildList {
+    // "Search all months": ask the server once typing pauses.
+    val q = query.trim()
+    LaunchedEffect(q, allMonths, version) {
+        if (!allMonths || q.length < 2) { found = null; searching = false; return@LaunchedEffect }
+        searching = true
+        kotlinx.coroutines.delay(350)
+        try {
+            val a = org.json.JSONObject(Graph.api.searchTxns(q)).getJSONArray("txns")
+            found = (0 until a.length()).map { txnFromJson(a.getJSONObject(it)) }; error = null
+        } catch (e: Exception) { error = friendlyError(e) }
+        searching = false
+    }
+    val searchAll = allMonths && q.length >= 2
+    val all = if (searchAll) found.orEmpty() else buildList {
         if (month == thisMonth) addAll(pending.map { it.toRow() })
         addAll(rows.orEmpty().filter { r -> pending.none { it.id == r.id } })
     }
     val shown = all.filter { t ->
-        (filter == null || t.category == filter) &&
+        (filter == null || t.category == filter) && (payFilter == null || t.source == payFilter) &&
             (query.isBlank() || listOfNotNull(t.merchant, t.note, t.category, t.source).any { it.contains(query.trim(), ignoreCase = true) })
     }
     val total = shown.filter { it.counted }.sumOf { it.amount }
@@ -106,6 +123,12 @@ fun ActivityScreen(
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (q.isNotEmpty()) FilterChip(
+                        selected = allMonths, onClick = { allMonths = !allMonths },
+                        label = { Text(if (searching) "Searching all months…" else "Search all months") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
             }
             item {
@@ -123,6 +146,16 @@ fun ActivityScreen(
                     }
                 }
             }
+            val payers = all.mapNotNull { it.source }.distinct().sorted()
+            if (payers.size > 1 || payFilter != null) item {
+                LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { Text("Paid with", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp)) }
+                    items((payers + listOfNotNull(payFilter)).distinct()) { p ->
+                        FilterChip(selected = payFilter == p, onClick = { payFilter = if (payFilter == p) null else p }, label = { Text(p) })
+                    }
+                }
+            }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${shown.size} transaction${if (shown.size == 1) "" else "s"}", style = MaterialTheme.typography.bodyMedium,
@@ -133,12 +166,13 @@ fun ActivityScreen(
             error?.let { e -> item { Column(Modifier.padding(16.dp)) { Banner(Icons.Rounded.CloudOff, e, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant) } } }
 
             when {
+                searchAll && found == null -> item { SurfaceCard(Modifier.padding(16.dp)) { SkeletonRows(4) } }
                 rows == null && loading -> item { SurfaceCard(Modifier.padding(16.dp)) { SkeletonRows(6) } }
                 shown.isEmpty() -> item {
                     EmptyState(
-                        if (query.isNotBlank() || filter != null) Icons.Rounded.SearchOff else Icons.Rounded.Search,
-                        if (query.isNotBlank() || filter != null) "No matches" else "Nothing in ${monthLabel(month)}",
-                        if (query.isNotBlank() || filter != null) "Try another search or clear the filter." else "Transactions will appear here as you spend.",
+                        if (query.isNotBlank() || filter != null || payFilter != null) Icons.Rounded.SearchOff else Icons.Rounded.Search,
+                        if (query.isNotBlank() || filter != null || payFilter != null) "No matches" else "Nothing in ${monthLabel(month)}",
+                        if (query.isNotBlank() || filter != null || payFilter != null) "Try another search or clear the filter." else "Transactions will appear here as you spend.",
                     )
                 }
                 else -> shown.groupBy { it.date }.forEach { (date, dayRows) ->

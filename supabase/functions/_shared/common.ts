@@ -52,6 +52,12 @@ export function admin(): SupabaseClient {
   );
 }
 
+/** Escape % _ \\ so a value is matched literally by ilike. */
+export const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => "\\" + c);
+
+/** Transaction ids are hashes or "manual-<uuid>" (instalment parts add "#n"): letters, digits and - _ . : # only. */
+export const ID_RE = /^[A-Za-z0-9_.:#-]{1,128}$/;
+
 export type Rule = { keyword: string; category: string };
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -1,5 +1,5 @@
 // POST /ingest-txn  body: Txn | Txn[]  → upsert. Re-applies category_rules when category is Misc/empty.
-import { admin, authUser, categorise, json } from "../_shared/common.ts";
+import { admin, authUser, categorise, ID_RE, json } from "../_shared/common.ts";
 
 type Txn = {
   id: string; date: string; amount: number; merchant?: string | null; category?: string | null;
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
   if (items.length === 0 || items.length > 500) return json({ error: "1-500 txns per request" }, 400);
 
   for (const t of items) {
-    if (typeof t?.id !== "string" || !t.id || t.id.length > 128) return json({ error: "bad id" }, 400);
+    if (typeof t?.id !== "string" || !ID_RE.test(t.id)) return json({ error: "bad id" }, 400);
     if (typeof t.date !== "string" || !DATE_RE.test(t.date)) return json({ error: `bad date for ${t.id}` }, 400);
     if (typeof t.amount !== "number" || !Number.isFinite(t.amount) || Math.abs(t.amount) >= 1e8)
       return json({ error: `bad amount for ${t.id}` }, 400);
@@ -105,43 +105,59 @@ Deno.serve(async (req) => {
   // your bank card") plus the card's own alert for the same amount. Keep the app's row (better merchant
   // and category), take the card as its source, and drop the card alert.
   const merged = new Map<string, string>(); // dropped id -> kept row's category
-  for (const r of rows) {
-    const kind = payKind(r);
-    if (!kind || r.amount <= 0) continue;
+  // One query for every day in this batch instead of one per row; kept up to date as rows merge.
+  const payRows = rows.filter((r) => payKind(r) && r.amount > 0);
+  const byDate = new Map<string, any[]>();
+  if (payRows.length) {
+    const { data: days } = await db.from("txns").select("id, date, amount, merchant, source, raw, category, merged_ids")
+      .eq("user_id", uid).in("date", [...new Set(payRows.map((r) => r.date))]);
+    for (const o of days ?? []) byDate.set(o.date, [...(byDate.get(o.date) ?? []), o]);
+  }
+  for (const r of payRows) {
+    const kind = payKind(r)!;
     // Same day: same amount, or a card hold by the same app (Setel blocks RM40, then charges what you pumped).
-    const { data: sameDay } = await db.from("txns").select("id, amount, merchant, source, raw, category, merged_ids")
-      .eq("user_id", uid).eq("date", r.date).neq("id", r.id);
-    const others = (sameDay ?? []).filter((o: any) => {
+    const sameDay = (byDate.get(r.date) ?? []).filter((o: any) => o.id !== r.id);
+    const others = sameDay.filter((o: any) => {
       if (Math.abs(Number(o.amount) - r.amount) < 0.005) return true;
       const [app, card] = kind === "app" ? [r, o] : [o, r];
       return isHold(card, app);
     });
-    const absorbedBy = (sameDay ?? []).find((o: any) => (o.merged_ids ?? []).includes(r.id));
+    const absorbedBy = sameDay.find((o: any) => (o.merged_ids ?? []).includes(r.id));
+    const forget = (id: string) => byDate.set(r.date, (byDate.get(r.date) ?? []).filter((o: any) => o.id !== id));
     if (absorbedBy) {                                   // already merged earlier: don't bring it back
       await db.from("txns").delete().eq("user_id", uid).eq("id", r.id);
-      merged.set(r.id, absorbedBy.category); continue;
+      forget(r.id); merged.set(r.id, absorbedBy.category); continue;
     }
     // Prefer an exact amount match, then a hold.
     others.sort((a: any, b: any) => Math.abs(Number(a.amount) - r.amount) - Math.abs(Number(b.amount) - r.amount));
     const partner = others.find((o: any) => payKind(o) === (kind === "app" ? "card" : "app") && !(o.merged_ids ?? []).length);
     if (!partner) continue;
     const [keep, drop] = kind === "app" ? [r, partner] : [partner, r];
-    await db.from("txns").update({ source: kind === "app" ? partner.source : r.source, merged_ids: [drop.id] })
-      .eq("user_id", uid).eq("id", keep.id);
+    const source = kind === "app" ? partner.source : r.source;
+    await db.from("txns").update({ source, merged_ids: [drop.id] }).eq("user_id", uid).eq("id", keep.id);
     await db.from("txns").delete().eq("user_id", uid).eq("id", drop.id);
+    forget(drop.id);
+    const k = (byDate.get(r.date) ?? []).find((o: any) => o.id === keep.id);
+    if (k) { k.merged_ids = [drop.id]; k.source = source; }
     merged.set(drop.id, keep.category);
   }
 
   // Money in from someone who owes you for a split bill → mark them paid; it's a repayment, not income.
-  for (const r of rows.filter((x) => x.category === "Income")) {
-    const { data: open } = await db.from("split_people").select("id, name, share, paid, paid_txn, splits!inner(user_id, title)")
-      .eq("splits.user_id", uid).or(`paid.eq.false,paid_txn.eq.${r.id}`);
+  const incomes = rows.filter((x) => x.category === "Income");
+  let open: any[] = [];
+  if (incomes.length) {                                 // ids passed ID_RE, so they're safe inside the filter
+    const { data } = await db.from("split_people").select("id, name, share, paid, paid_txn, splits!inner(user_id, title)")
+      .eq("splits.user_id", uid).or(`paid.eq.false,paid_txn.in.(${incomes.map((r) => r.id).join(",")})`);
+    open = data ?? [];
+  }
+  for (const r of incomes) {
     const payer = String(r.merchant ?? "").toUpperCase();
-    const match = (open ?? []).find((p: any) => p.paid_txn === r.id) ?? (open ?? []).find((p: any) =>
+    const match = open.find((p: any) => p.paid_txn === r.id) ?? open.find((p: any) =>
       !p.paid && Math.abs(Number(p.share) - r.amount) < 0.01 &&
       String(p.name).toUpperCase().split(/\s+/).some((w: string) => w.length >= 3 && payer.includes(w)));
     if (!match) continue;
     await db.from("split_people").update({ paid: true, paid_txn: r.id, paid_at: new Date().toISOString() }).eq("id", match.id);
+    match.paid = true; match.paid_txn = r.id;
     await db.from("txns").update({ category: "Transfer - own", note: `Paid back · ${(match as any).splits.title}` }).eq("user_id", uid).eq("id", r.id);
     r.category = "Transfer - own";
   }

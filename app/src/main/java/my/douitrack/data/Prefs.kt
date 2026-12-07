@@ -71,6 +71,21 @@ class Prefs(context: Context) {
         get() = plain.getString("summary", null)
         set(v) = plain.edit().putString("summary", v).apply()
 
+    /** What you last paid with at each shop ("kopi saigon" -> "Maybank CC"), newest last, max 300. */
+    private fun shopKey(merchant: String) = merchant.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    fun paidWithFor(merchant: String?): String? {
+        val k = merchant?.let(::shopKey)?.takeIf { it.isNotEmpty() } ?: return null
+        return runCatching { org.json.JSONObject(plain.getString("paid_with_by_shop", "{}")!!).optString(k).ifEmpty { null } }.getOrNull()
+    }
+    fun rememberPaidWith(merchant: String?, source: String?) {
+        val k = merchant?.let(::shopKey)?.takeIf { it.isNotEmpty() } ?: return
+        if (source.isNullOrBlank() || source == "Screenshot") return
+        val j = runCatching { org.json.JSONObject(plain.getString("paid_with_by_shop", "{}")!!) }.getOrDefault(org.json.JSONObject())
+        j.remove(k); j.put(k, source)
+        while (j.length() > 300) j.remove(j.keys().next())
+        plain.edit().putString("paid_with_by_shop", j.toString()).apply()
+    }
+
     /** Nudge after Samsung Wallet payments that MAE doesn't notify about. */
     var walletReminder: Boolean
         get() = plain.getBoolean("wallet_reminder", true)

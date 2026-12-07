@@ -72,7 +72,7 @@ class Api(private val token: () -> String) {
         }
     }
 
-    suspend fun updateTxn(id: String, category: String? = null, note: String? = null, amount: Double? = null, always: Boolean = false, source: String? = null, merchant: String? = null): JSONObject {
+    suspend fun updateTxn(id: String, category: String? = null, note: String? = null, amount: Double? = null, always: Boolean = false, source: String? = null, merchant: String? = null, date: String? = null): JSONObject {
         val body = JSONObject().apply {
             put("id", id)
             category?.let { put("category", it) }
@@ -80,6 +80,7 @@ class Api(private val token: () -> String) {
             amount?.let { put("amount", it) }
             source?.let { put("source", it) }
             merchant?.let { put("merchant", it) }
+            date?.let { put("date", it) }
             put("always", always)
         }
         return JSONObject(call("PATCH", "update-txn", body.toString()))
@@ -121,4 +122,6 @@ class Api(private val token: () -> String) {
     suspend fun planOp(body: JSONObject): JSONObject = JSONObject(call("POST", "plan", body.toString()))
 
     suspend fun txns(month: String): String = call("GET", "txns?month=" + URLEncoder.encode(month, "UTF-8"))
+    /** Search every month (newest first, up to 200). */
+    suspend fun searchTxns(q: String): String = call("GET", "txns?q=" + URLEncoder.encode(q, "UTF-8"))
 }

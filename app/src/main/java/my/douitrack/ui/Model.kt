@@ -178,12 +178,13 @@ fun rmShort(v: Double): String = if (kotlin.math.abs(v) >= 1000) String.format(L
 fun today(): LocalDate = LocalDate.now(NotificationParser.MY_ZONE)
 
 private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+private val dayFmtYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 fun dayLabel(date: String): String {
     val d = runCatching { LocalDate.parse(date) }.getOrNull() ?: return date
     return when (d) {
         today() -> "Today"
         today().minusDays(1) -> "Yesterday"
-        else -> d.format(dayFmt)
+        else -> d.format(if (d.year == today().year) dayFmt else dayFmtYear)
     }
 }
 

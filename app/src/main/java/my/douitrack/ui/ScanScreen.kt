@@ -85,7 +85,8 @@ private suspend fun recognise(ctx: Context, uri: Uri): List<OcrLine> = suspendCa
 private class Found(val s: ScannedTxn, category: String, val already: Boolean, val skipReason: String?, val attachTo: TxnRow? = null) {
     var category by mutableStateOf(category)
     /** Receipts default to Cash; change it when you paid by card or QR. */
-    var paidWith by mutableStateOf(if (s.isReceipt) "Cash" else if (s.isQr) "MAE QR" else "Screenshot")
+    var paidWith by mutableStateOf(
+        if (s.isReceipt) my.douitrack.Graph.prefs.paidWithFor(s.merchant) ?: "Cash" else if (s.isQr) "MAE QR" else "Screenshot")
     var checked by mutableStateOf(!already && skipReason == null)
     /** What goes in the note: "Restoran X: Roti canai ×2 3.00, Teh tarik 2.80". */
     val receiptNote get() = s.itemsNote?.let { "${s.merchant}: $it" } ?: "Receipt: ${s.merchant}"
@@ -259,7 +260,7 @@ fun ScanScreen(contentPadding: PaddingValues, uris: List<Uri>, onDone: () -> Uni
                                 source = f.paidWith,
                                 note = if (f.s.isReceipt) f.s.itemsNote ?: "From receipt" else "Added from screenshot",
                                 origin = "scan", raw = if (f.s.isReceipt) null else f.s.description,
-                            ))
+                            )).also { if (f.s.isReceipt) Graph.prefs.rememberPaidWith(f.s.merchant, f.paidWith) }
                         }
                         UploadWorker.enqueue(Graph.app); AppModel.changed(); onDone()
                     } catch (e: Exception) { status = friendlyError(e) }
