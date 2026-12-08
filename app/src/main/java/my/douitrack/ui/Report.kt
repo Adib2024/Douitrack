@@ -104,8 +104,7 @@ fun buildReport(month: YearMonth, rows: List<TxnRow>, previous: List<TxnRow>?): 
     )
 }
 
-private val shortMonth = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
-fun monthName(m: YearMonth): String = m.format(shortMonth)
+fun monthName(m: YearMonth): String = m.format(DateTimeFormatter.ofPattern("MMMM", Lang.locale))
 
 /** One line for the notification: "RM 120.00 less than October · Makan was most". */
 fun reportBlurb(r: MonthReport): String = listOfNotNull(

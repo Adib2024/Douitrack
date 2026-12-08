@@ -55,12 +55,13 @@ import androidx.compose.ui.unit.dp
 import my.douitrack.Graph
 import my.douitrack.ui.theme.DouitrackTheme
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Rounded.Home),
-    ACTIVITY("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
-    ACCOUNTS("Accounts", Icons.Rounded.AccountBalanceWallet),
-    INSIGHTS("Insights", Icons.Rounded.BarChart),
-    PLAN("Plan", Icons.Rounded.Flag),
+private enum class Tab(private val en: String, private val bm: String, val icon: ImageVector) {
+    HOME("Home", "Utama", Icons.Rounded.Home),
+    ACTIVITY("Activity", "Aktiviti", Icons.AutoMirrored.Rounded.ReceiptLong),
+    ACCOUNTS("Accounts", "Akaun", Icons.Rounded.AccountBalanceWallet),
+    INSIGHTS("Insights", "Analisis", Icons.Rounded.BarChart),
+    PLAN("Plan", "Rancang", Icons.Rounded.Flag);
+    val label get() = tr(en, bm)
 }
 
 private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY, REVIEW, REPORT }
@@ -263,7 +264,7 @@ class MainActivity : FragmentActivity() {
                             ExtendedFloatingActionButton(
                                 onClick = { addMethod = "Cash"; adding = true },
                                 icon = { Icon(Icons.Rounded.Add, null) },
-                                text = { Text("Add") },
+                                text = { Text(tr("Add", "Tambah")) },
                                 expanded = fabExpanded,
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,

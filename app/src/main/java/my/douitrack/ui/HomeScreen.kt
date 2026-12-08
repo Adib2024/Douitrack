@@ -112,77 +112,68 @@ fun HomeContent(
     onOpenReview: () -> Unit = {},
 ) {
     val sem = LocalSemantic.current
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    var allBudgets by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 104.dp)) {
         item { Greeting(onOpenSettings) }
         item { updateBanner() }
 
-        // Alerts — only what needs attention.
+        // At most ONE alert at a time — the most important one.
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                if (!access) {
-                    Banner(Icons.Rounded.NotificationsOff, "Tracking is paused — notification access is off.",
-                        MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, "Turn on", onEnableAccess)
-                }
-                AnimatedVisibility(error != null) {
-                    Banner(Icons.Rounded.CloudOff, error ?: "", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
-                }
-                AnimatedVisibility(pending.isNotEmpty()) {
-                    Banner(Icons.Rounded.CloudUpload, "${pending.size} transaction${if (pending.size > 1) "s" else ""} waiting to sync",
-                        MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
-                }
+            val alert: (@Composable () -> Unit)? = when {
+                !access -> { { Banner(Icons.Rounded.NotificationsOff, tr("Tracking is off", "Penjejakan dimatikan"),
+                    MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, tr("Turn on", "Hidupkan"), onEnableAccess) } }
+                checkCount > 0 -> { { Banner(Icons.Rounded.WarningAmber,
+                    tr(if (checkCount > 1) "$checkCount payments need a look" else "1 payment needs a look",
+                        "$checkCount bayaran perlu disemak"),
+                    sem.warning, sem.warningContainer, tr("Check", "Semak")) { onOpenReview() } } }
+                error != null -> { { Banner(Icons.Rounded.CloudOff, error, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant) } }
+                pending.isNotEmpty() -> { { Banner(Icons.Rounded.CloudUpload, tr("Saving ${pending.size}…", "Menyimpan ${pending.size}…"),
+                    MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer) } }
+                else -> null
             }
+            if (alert != null) Box(Modifier.padding(bottom = 16.dp)) { alert() }
         }
 
         val s = summary
         if (s == null) {
-            item { if (loading) HeroSkeleton() else EmptyState(Icons.Rounded.ReceiptLong, "No data yet", "Connect your token in Settings → Sync, then pull down to refresh.") }
+            item { if (loading) HeroSkeleton() else EmptyState(Icons.Rounded.ReceiptLong, tr("Nothing here yet", "Belum ada apa-apa"),
+                tr("Pull down to refresh.", "Tarik ke bawah untuk muat semula.")) }
             return@LazyColumn
         }
 
         item { Hero(s) }
         item { QuickStats(s, onOpenInsights) }
 
-        // Heads-up for budget lines close to or over the limit.
-        val hot = s.lines.filter { it.fraction >= 0.85 }.sortedByDescending { it.fraction }
-        if (hot.isNotEmpty() || checkCount > 0) {
-            item {
-                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    hot.forEach { l ->
-                        val over = l.spent > l.budget
-                        Banner(
-                            Icons.Rounded.WarningAmber,
-                            if (over) "${l.line} is over budget by ${rm(-l.left)}" else "${l.line} — ${(l.fraction * 100).toInt()}% used, ${rm(l.left)} left",
-                            if (over) MaterialTheme.colorScheme.error else sem.warning,
-                            if (over) MaterialTheme.colorScheme.errorContainer else sem.warningContainer,
-                        )
-                    }
-                    if (checkCount > 0) {
-                        Banner(Icons.Rounded.WarningAmber, if (checkCount > 1) "$checkCount payments to check" else "1 payment to check",
-                            sem.warning, sem.warningContainer, "Check") { onOpenReview() }
-                    }
-                }
-            }
-        }
-
-        item { SectionHeader("Budgets") }
+        // Budgets: the ones that need attention first; the rest behind "Show all".
+        val sorted = s.lines.sortedByDescending { it.fraction }
+        val visible = if (allBudgets) sorted else sorted.take(3)
+        item { SectionHeader(tr("Budgets", "Bajet")) }
         item {
             SurfaceCard {
-                s.lines.forEachIndexed { i, l ->
+                visible.forEachIndexed { i, l ->
                     BudgetRow(l)
-                    if (i < s.lines.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    if (i < visible.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = sem.hairline)
+                }
+                if (sorted.size > 3) {
+                    HorizontalDivider(color = sem.hairline)
+                    Text(if (allBudgets) tr("Show less", "Kurangkan") else tr("Show all ${sorted.size}", "Tunjuk semua ${sorted.size}"),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().clickable { allBudgets = !allBudgets }.padding(14.dp))
                 }
             }
         }
 
-        item { SectionHeader("Recent", action = "See all", onAction = { onSeeAll(null) }) }
+        item { SectionHeader(tr("Recent", "Terkini"), action = tr("See all", "Lihat semua"), onAction = { onSeeAll(null) }) }
         item {
             SurfaceCard {
                 val rows = pending + s.recent.filter { r -> pending.none { it.id == r.id } }
                 if (rows.isEmpty()) {
-                    EmptyState(Icons.Rounded.ReceiptLong, "No transactions yet", "Pay with MAE, your card, Setel or TNG — it shows up here automatically.")
-                } else rows.take(10).forEachIndexed { i, t ->
+                    EmptyState(Icons.Rounded.ReceiptLong, tr("No payments yet", "Belum ada bayaran"),
+                        tr("They show up here when you pay.", "Akan muncul di sini bila anda bayar."))
+                } else rows.take(5).forEachIndexed { i, t ->
                     TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) }, showDate = true)
-                    if (i < minOf(rows.size, 10) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    if (i < minOf(rows.size, 5) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = sem.hairline)
                 }
             }
         }
@@ -192,14 +183,19 @@ fun HomeContent(
 @Composable
 private fun Greeting(onOpenSettings: () -> Unit) {
     val h = LocalTime.now(my.douitrack.parser.NotificationParser.MY_ZONE).hour
-    val hello = when (h) { in 5..11 -> "Good morning"; in 12..18 -> "Good afternoon"; else -> "Good evening" }
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val hello = when (h) {
+        in 5..11 -> tr("Good morning", "Selamat pagi"); in 12..18 -> tr("Good afternoon", "Selamat petang"); else -> tr("Good evening", "Selamat malam")
+    }
+    val name = Graph.prefs.ownNames.firstOrNull()?.split(" ")?.let { w -> w.getOrNull(1) ?: w.first() }
+        ?.lowercase()?.replaceFirstChar { it.uppercase() }
+    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(hello, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(monthLabel(YearMonth.from(today())), style = MaterialTheme.typography.headlineMedium)
+            Text(monthLabel(YearMonth.from(today())), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (name != null) "$hello, $name" else hello, style = MaterialTheme.typography.headlineSmall)
         }
-        androidx.compose.material3.FilledTonalIconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Rounded.Settings, "Settings")
+        androidx.compose.material3.IconButton(onClick = onOpenSettings,
+            modifier = Modifier.size(44.dp).border(1.dp, LocalSemantic.current.hairline, CircleShape)) {
+            Icon(Icons.Rounded.Settings, tr("Settings", "Tetapan"))
         }
     }
 }
@@ -212,10 +208,10 @@ private fun Hero(s: Summary) {
     val pace = t.dayOfMonth.toFloat() / daysInMonth
     val spentFrac = if (s.totalBudget > 0) s.totalSpent / s.totalBudget else 0.0
     val over = s.left < 0
-    val status = when {
-        over -> "Over budget"
-        spentFrac > pace + 0.08 -> "Spending fast"
-        else -> "On track"
+    val (status, dot) = when {
+        over -> tr("Over budget", "Lebih bajet") to Color(0xFFF87171)
+        spentFrac > pace + 0.08 -> tr("Spending fast", "Belanja laju") to Color(0xFFFBBF24)
+        else -> tr("On track", "Terkawal") to Color(0xFF5EEAD4)
     }
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brand.HeroGradient)
@@ -223,49 +219,33 @@ private fun Hero(s: Summary) {
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (over) "Over budget this month" else "Left to spend", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.AutoMirrored.Rounded.TrendingUp, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(status, color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    }
+                Text(if (over) tr("Over budget by", "Terlebih bajet") else tr("You can still spend", "Baki boleh belanja"),
+                    color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).background(dot, CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    Text(status, color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(rm(kotlin.math.abs(s.left)), style = Money.Hero, color = Color.White)
+            Spacer(Modifier.height(4.dp))
             Text(
-                if (over) "You've spent ${rm(s.totalSpent)} of ${rm(s.totalBudget)}"
-                else "≈ ${rm(s.left / daysLeft)} a day for the next $daysLeft day${if (daysLeft > 1) "s" else ""}",
-                color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium,
+                if (over) tr("Spent ${rm(s.totalSpent)} of ${rmShort(s.totalBudget)}", "Belanja ${rm(s.totalSpent)} daripada ${rmShort(s.totalBudget)}")
+                else tr("About ${rm(s.left / daysLeft)} a day · $daysLeft days left", "Lebih kurang ${rm(s.left / daysLeft)} sehari · $daysLeft hari lagi"),
+                color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(18.dp))
-            BudgetBar(spentFrac, height = 10.dp, pace = pace, onBrand = true)
-            Spacer(Modifier.height(10.dp))
-            Row {
-                Text("Spent ${rm(s.totalSpent)}", color = Color.White.copy(alpha = 0.85f), style = Money.Small, modifier = Modifier.weight(1f))
-                Text("Budget ${rmShort(s.totalBudget)}", color = Color.White.copy(alpha = 0.85f), style = Money.Small)
-            }
-            s.income?.let { inc ->
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.18f)))
-                Spacer(Modifier.height(10.dp))
-                Row {
-                    Text((if (s.incomeTotal > 0) "Income " else "Expected income ") + rm(inc), color = Color.White.copy(alpha = 0.85f), style = Money.Small, modifier = Modifier.weight(1f))
-                    val saved = inc - s.totalSpent
-                    Text(if (saved >= 0) "Saved ${rm(saved)}" else "${rm(-saved)} over income", color = Color.White, style = Money.Small)
-                }
-            }
+            Spacer(Modifier.height(20.dp))
+            BudgetBar(spentFrac, height = 6.dp, pace = pace, onBrand = true)
         }
     }
 }
 
 @Composable
 private fun QuickStats(s: Summary, onOpenInsights: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("Today", rm(s.today), Modifier.weight(1f), onOpenInsights)
-        StatTile("This week", rm(s.week), Modifier.weight(1f), onOpenInsights)
-        StatTile("Not counted", rm(s.outOfBudget), Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatTile(tr("Today", "Hari ini"), rm(s.today), Modifier.weight(1f), onOpenInsights)
+        StatTile(tr("This week", "Minggu ini"), rm(s.week), Modifier.weight(1f), onOpenInsights)
     }
 }
 
@@ -273,8 +253,9 @@ private fun QuickStats(s: Summary, onOpenInsights: () -> Unit) {
 private fun StatTile(label: String, value: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
     Column(
         modifier.clip(MaterialTheme.shapes.large).background(LocalSemantic.current.card)
+            .border(1.dp, LocalSemantic.current.hairline, MaterialTheme.shapes.large)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
@@ -285,23 +266,17 @@ private fun StatTile(label: String, value: String, modifier: Modifier, onClick: 
 @Composable
 private fun BudgetRow(l: Line) {
     val sem = LocalSemantic.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(lineVisual(l.line))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(l.line, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text(
-                    if (l.left >= 0) "${rm(l.left)} left" else "${rm(-l.left)} over",
-                    style = Money.Small,
-                    color = when { l.left < 0 -> MaterialTheme.colorScheme.error; l.fraction >= 0.85 -> sem.warning; else -> MaterialTheme.colorScheme.onSurfaceVariant },
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            BudgetBar(l.fraction)
-            Spacer(Modifier.height(6.dp))
-            Text("${rm(l.spent)} of ${rmShort(l.budget)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(l.line, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(
+                if (l.left >= 0) tr("${rm(l.left)} left", "Baki ${rm(l.left)}") else tr("${rm(-l.left)} over", "Lebih ${rm(-l.left)}"),
+                style = Money.Small,
+                color = when { l.left < 0 -> MaterialTheme.colorScheme.error; l.fraction >= 0.85 -> sem.warning; else -> MaterialTheme.colorScheme.onSurface },
+            )
         }
+        Spacer(Modifier.height(10.dp))
+        BudgetBar(l.fraction, height = 5.dp)
     }
 }
 
@@ -323,12 +298,12 @@ private fun SetupBudgetCard(s: Summary?, onOpenBudget: () -> Unit, modifier: Mod
     if (s == null || s.monthlyIncome != null || hidden) return
     androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Make the budget yours", style = MaterialTheme.typography.titleSmall)
-            Text("Enter your monthly income and Douitrack suggests a budget you can adjust — lines, amounts and categories.",
+            Text(tr("Set your budget", "Tetapkan bajet anda"), style = MaterialTheme.typography.titleSmall)
+            Text(tr("Enter your monthly income and we'll suggest a budget.", "Masukkan pendapatan bulanan, kami cadangkan bajet."),
                 style = MaterialTheme.typography.bodySmall)
             Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.TextButton(onClick = { Graph.prefs.budgetSetupDismissed = true; hidden = true }) { Text("Later") }
-                androidx.compose.material3.Button(onClick = onOpenBudget) { Text("Set up budget") }
+                androidx.compose.material3.TextButton(onClick = { Graph.prefs.budgetSetupDismissed = true; hidden = true }) { Text(tr("Later", "Nanti")) }
+                androidx.compose.material3.Button(onClick = onOpenBudget) { Text(tr("Set up", "Tetapkan")) }
             }
         }
     }

@@ -116,38 +116,31 @@ fun BudgetBar(fraction: Double, modifier: Modifier = Modifier, height: Dp = 8.dp
     }
 }
 
+/** One payment: icon, name, one short grey line, amount. Details live in the payment sheet. */
 @Composable
 fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
     val sem = LocalSemantic.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(categoryVisual(t.category))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val meta = buildList {
-                if (t.pending) add("Waiting to sync")
-                if (t.upcoming) add("Upcoming")
-                t.original?.let { add(it) }
-                add(t.category)
-                if (showDate) add(dayLabel(t.date))
-            }.joinToString(" · ")
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                Text(
-                    meta,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (t.category == my.douitrack.parser.Categories.UNVERIFIED) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                t.source?.let { Spacer(Modifier.width(6.dp)); SourceChip(it) }
-                if (t.isInstalment) {
-                    Spacer(Modifier.width(6.dp))
-                    Text("Part ${t.part} of ${t.parts}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1,
-                        modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
-                }
+            val meta = when {
+                t.pending -> tr("Saving…", "Menyimpan…")
+                t.category == my.douitrack.parser.Categories.UNVERIFIED -> tr("Needs a look", "Perlu disemak")
+                t.upcoming -> tr("Upcoming", "Akan datang") + " · " + dayLabel(t.date)
+                t.isInstalment -> tr("Part ${t.part} of ${t.parts}", "Ansuran ${t.part}/${t.parts}")
+                showDate -> dayLabel(t.date) + " · " + t.category
+                else -> t.original ?: t.category
             }
+            Text(
+                meta, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (t.category == my.douitrack.parser.Categories.UNVERIFIED) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
@@ -160,10 +153,9 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
                     else -> MaterialTheme.colorScheme.onSurface
                 },
             )
-            if (t.isInstalment && t.planTotal != null) Text("of ${rm(t.planTotal)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (t.isSplit) Text("your share of ${rm(t.fullAmount!!)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (t.pending) Icon(Icons.Rounded.CloudUpload, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (!t.counted && !t.isIncome) Text("not counted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!t.counted && !t.isIncome && !t.pending) Text(tr("not in budget", "luar bajet"), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (t.isSplit) Text(tr("your share", "bahagian anda"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -149,8 +149,8 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, 
 
     Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (onBack != null) Box(Modifier.padding(top = 4.dp).offset(x = (-8).dp)) { SubScreenHeader("Settings", onBack) }
-        else Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+        if (onBack != null) Box(Modifier.padding(top = 4.dp).offset(x = (-8).dp)) { SubScreenHeader(tr("Settings", "Tetapan"), onBack) }
+        else Text(tr("Settings", "Tetapan"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 20.dp))
 
         // Profile: the same ink card as Home's hero
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(my.douitrack.ui.theme.Brand.HeroGradient)
@@ -164,7 +164,7 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, 
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    Text(summary?.let { "${rm(it.totalSpent)} spent this month" } ?: "Not connected yet",
+                    Text(summary?.let { tr("${rm(it.totalSpent)} spent this month", "${rm(it.totalSpent)} dibelanja bulan ini") } ?: tr("Not connected yet", "Belum disambung"),
                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
                 }
                 val synced = pending == 0 && summary != null
@@ -173,19 +173,19 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, 
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).background(dot, CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (synced) "Synced" else if (pending > 0) "$pending waiting" else "Offline",
+                    Text(if (synced) tr("Synced", "Disegerak") else if (pending > 0) tr("$pending waiting", "$pending menunggu") else tr("Offline", "Luar talian"),
                         style = MaterialTheme.typography.labelMedium, color = Color.White)
                 }
             }
         }
 
         // Appearance
-        Text("APPEARANCE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(tr("APPEARANCE", "PAPARAN"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, top = 12.dp))
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(Triple("light", "Light", Icons.Rounded.LightMode), Triple("dark", "Dark", Icons.Rounded.DarkMode),
-                Triple("system", "Phone", Icons.Rounded.PhoneAndroid)).forEach { (key, label, icon) ->
+            listOf(Triple("light", tr("Light", "Cerah"), Icons.Rounded.LightMode), Triple("dark", tr("Dark", "Gelap"), Icons.Rounded.DarkMode),
+                Triple("system", tr("Phone", "Telefon"), Icons.Rounded.PhoneAndroid)).forEach { (key, label, icon) ->
                 val on = mode == key
                 Row(
                     Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
@@ -200,54 +200,70 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, 
             }
         }
 
+        Text(tr("LANGUAGE", "BAHASA"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 12.dp))
+        val lang by AppModel.language.collectAsState()
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("en" to "English", "ms" to "Bahasa Melayu").forEach { (key, label) ->
+                val on = lang == key
+                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent)
+                    .clickable { AppModel.setLanguage(key) }, contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.labelLarge,
+                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
         if (!access) {
-            Banner(Icons.Rounded.NotificationsOff, "Notification access is off — nothing is being tracked.",
-                MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, "Turn on") { openNotificationAccess(ctx) }
+            Banner(Icons.Rounded.NotificationsOff, tr("Tracking is off — turn on notification access.", "Penjejakan dimatikan — hidupkan akses notifikasi."),
+                MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, tr("Turn on", "Hidupkan")) { openNotificationAccess(ctx) }
         }
 
         val ink = MaterialTheme.colorScheme.onSurface
-        Group("Tracking") {
-            SettingsRow(Icons.Rounded.Notifications, "Notification access",
-                if (access) "Douitrack can read payment alerts" else "Off — nothing is being tracked",
+        Group(tr("Tracking", "Penjejakan")) {
+            SettingsRow(Icons.Rounded.Notifications, tr("Notification access", "Akses notifikasi"),
+                if (access) tr("Reads your payment alerts", "Membaca notifikasi bayaran") else tr("Off — nothing is tracked", "Mati — tiada yang dijejak"),
                 tint = if (access) ink else MaterialTheme.colorScheme.error,
-                trailing = { StatusPill(if (access) "On" else "Off", if (access) sem.success else MaterialTheme.colorScheme.error) }) { openNotificationAccess(ctx) }
+                trailing = { StatusPill(if (access) tr("On", "Hidup") else tr("Off", "Mati"), if (access) sem.success else MaterialTheme.colorScheme.error) }) { openNotificationAccess(ctx) }
             Hairline()
-            SettingsRow(Icons.Rounded.Apps, "Payment apps", "${Graph.prefs.sources.count { it.enabled }} apps being read", tint = ink, onClick = onOpenSources)
+            SettingsRow(Icons.Rounded.Apps, tr("Payment apps", "Aplikasi bayaran"), tr("${Graph.prefs.sources.count { it.enabled }} apps", "${Graph.prefs.sources.count { it.enabled }} aplikasi"), tint = ink, onClick = onOpenSources)
             Hairline()
-            SettingsRow(Icons.Rounded.NotificationsActive, "Reminders", "Wallet nudge, evening, weekly, monthly report", tint = ink) { dialog = "reminders" }
+            SettingsRow(Icons.Rounded.NotificationsActive, tr("Reminders", "Peringatan"), tr("Daily, weekly and monthly", "Harian, mingguan dan bulanan"), tint = ink) { dialog = "reminders" }
             Hairline()
-            SettingsRow(Icons.Rounded.BatteryChargingFull, "Battery", "Set to Unrestricted so tracking never pauses", tint = ink) { openAppDetails(ctx) }
+            SettingsRow(Icons.Rounded.BatteryChargingFull, tr("Battery", "Bateri"), tr("Set to Unrestricted", "Tetapkan ke Tanpa had"), tint = ink) { openAppDetails(ctx) }
             Hairline()
-            SettingsRow(Icons.Rounded.BugReport, "Notification log", "What was read, counted or skipped", tint = ink, onClick = onOpenLog)
+            SettingsRow(Icons.Rounded.BugReport, tr("Notification log", "Log notifikasi"), tr("What the app read", "Apa yang dibaca"), tint = ink, onClick = onOpenLog)
         }
-        Group("Money") {
-            SettingsRow(Icons.Rounded.AccountBalanceWallet, "Budget & income", tint = ink, onClick = onOpenBudget)
+        Group(tr("Money", "Wang")) {
+            SettingsRow(Icons.Rounded.AccountBalanceWallet, tr("Budget & income", "Bajet & pendapatan"), tint = ink, onClick = onOpenBudget)
             Hairline()
-            SettingsRow(Icons.Rounded.Category, "Categories", tint = ink, onClick = onOpenBudget)
-            if (onOpenInstalments != null) { Hairline(); SettingsRow(Icons.Rounded.CalendarMonth, "Instalments", tint = ink, onClick = onOpenInstalments) }
+            SettingsRow(Icons.Rounded.Category, tr("Categories", "Kategori"), tint = ink, onClick = onOpenBudget)
+            if (onOpenInstalments != null) { Hairline(); SettingsRow(Icons.Rounded.CalendarMonth, tr("Instalments", "Ansuran"), tint = ink, onClick = onOpenInstalments) }
             if (onOpenPlan != null) {
-                Hairline(); SettingsRow(Icons.Rounded.AccountBalance, "Accounts", tint = ink) { onOpenPlan(2) }
-                Hairline(); SettingsRow(Icons.Rounded.Groups, "Split bills", tint = ink) { onOpenPlan(3) }
+                Hairline(); SettingsRow(Icons.Rounded.AccountBalance, tr("Accounts", "Akaun"), tint = ink) { onOpenPlan(2) }
+                Hairline(); SettingsRow(Icons.Rounded.Groups, tr("Split bills", "Kongsi bil"), tint = ink) { onOpenPlan(3) }
             }
             Hairline()
-            SettingsRow(Icons.Rounded.Person, "Own names", "Transfers to these aren't spending", tint = ink) { dialog = "names" }
+            SettingsRow(Icons.Rounded.Person, tr("Your names", "Nama anda"), tr("Transfers to yourself", "Pindahan ke diri sendiri"), tint = ink) { dialog = "names" }
         }
-        Group("Reports") {
+        Group(tr("Reports", "Laporan")) {
             if (onOpenReport != null) {
-                SettingsRow(Icons.Rounded.Insights, "Monthly report", "Last month wrapped: totals, top shops", tint = ink, onClick = onOpenReport)
+                SettingsRow(Icons.Rounded.Insights, tr("Monthly report", "Laporan bulanan"), tr("How last month went", "Ringkasan bulan lepas"), tint = ink, onClick = onOpenReport)
                 Hairline()
             }
-            SettingsRow(Icons.Rounded.TableChart, "Export to spreadsheet", "CSV for one month or all time", tint = ink) { dialog = "export" }
+            SettingsRow(Icons.Rounded.TableChart, tr("Export to spreadsheet", "Eksport ke spreadsheet"), tr("Excel / Google Sheets", "Excel / Google Sheets"), tint = ink) { dialog = "export" }
         }
-        Group("App") {
-            SettingsRow(Icons.Rounded.Fingerprint, "App lock", "Fingerprint, face or phone PIN", tint = ink,
-                trailing = { StatusPill(if (lockOn) "On" else "Off", if (lockOn) sem.success else MaterialTheme.colorScheme.onSurfaceVariant) }) { dialog = "lock" }
+        Group(tr("App", "Aplikasi")) {
+            SettingsRow(Icons.Rounded.Fingerprint, tr("App lock", "Kunci aplikasi"), tr("Fingerprint or PIN", "Cap jari atau PIN"), tint = ink,
+                trailing = { StatusPill(if (lockOn) tr("On", "Hidup") else tr("Off", "Mati"), if (lockOn) sem.success else MaterialTheme.colorScheme.onSurfaceVariant) }) { dialog = "lock" }
             Hairline()
-            SettingsRow(Icons.Rounded.SystemUpdate, "Updates", "Version ${BuildConfig.VERSION_NAME}", tint = ink) { dialog = "updates" }
+            SettingsRow(Icons.Rounded.SystemUpdate, tr("Updates", "Kemas kini"), tr("Version ${BuildConfig.VERSION_NAME}", "Versi ${BuildConfig.VERSION_NAME}"), tint = ink) { dialog = "updates" }
             Hairline()
-            SettingsRow(Icons.Rounded.Key, "Sync & token", if (pending > 0) "$pending waiting to upload" else "Everything uploaded", tint = ink) { dialog = "sync" }
+            SettingsRow(Icons.Rounded.Key, tr("Sync", "Segerak"), if (pending > 0) tr("$pending waiting", "$pending menunggu") else tr("All saved", "Semua disimpan"), tint = ink) { dialog = "sync" }
         }
-        Text("Douitrack ${BuildConfig.VERSION_NAME} · OTP / TAC / PIN messages are never stored.",
+        Text("Douitrack ${BuildConfig.VERSION_NAME} · " + tr("OTP / TAC / PIN messages are never stored.", "Mesej OTP / TAC / PIN tidak pernah disimpan."),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 28.dp))

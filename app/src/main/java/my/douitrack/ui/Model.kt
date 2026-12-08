@@ -140,6 +140,8 @@ object AppModel {
     /** Appearance: "system" | "light" | "dark" (Settings). */
     val themeMode = MutableStateFlow(Graph.prefs.themeMode)
     fun setTheme(mode: String) { Graph.prefs.themeMode = mode; themeMode.value = mode }
+    val language = MutableStateFlow(Graph.prefs.language)
+    fun setLanguage(l: String) { Graph.prefs.language = l; language.value = l; Lang.current = l }
 
     /** Wake the server and fill caches in parallel as the app opens, so tabs show fresh data quickly. */
     fun prewarm(scope: kotlinx.coroutines.CoroutineScope) {
@@ -177,18 +179,16 @@ fun rmShort(v: Double): String = if (kotlin.math.abs(v) >= 1000) String.format(L
 
 fun today(): LocalDate = LocalDate.now(NotificationParser.MY_ZONE)
 
-private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
-private val dayFmtYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 fun dayLabel(date: String): String {
     val d = runCatching { LocalDate.parse(date) }.getOrNull() ?: return date
     return when (d) {
-        today() -> "Today"
-        today().minusDays(1) -> "Yesterday"
-        else -> d.format(if (d.year == today().year) dayFmt else dayFmtYear)
+        today() -> tr("Today", "Hari ini")
+        today().minusDays(1) -> tr("Yesterday", "Semalam")
+        else -> d.format(DateTimeFormatter.ofPattern(if (d.year == today().year) "EEE, d MMM" else "d MMM yyyy", Lang.locale))
     }
 }
 
-fun monthLabel(m: YearMonth): String = m.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
+fun monthLabel(m: YearMonth): String = m.format(DateTimeFormatter.ofPattern("MMMM yyyy", Lang.locale))
 
 
 /** "Paid with" choices: the common ones plus this person's tracked payment apps. */

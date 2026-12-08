@@ -1,6 +1,20 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package my.douitrack.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -99,68 +113,67 @@ fun ActivityScreen(
     }
     val total = shown.filter { it.counted }.sumOf { it.amount }
 
+    var filtersOpen by remember { mutableStateOf(false) }
+    val sem = LocalSemantic.current
     PullToRefreshBox(isRefreshing = pulling, onRefresh = { pulling = true; reload++ }, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 104.dp)) {
             item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Activity", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
-                        Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.padding(horizontal = 20.dp)) {
+                    Text(tr("Activity", "Aktiviti"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 24.dp))
+                    // Month switcher
+                    Row(Modifier.padding(top = 8.dp, bottom = 16.dp).offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, tr("Previous month", "Bulan lepas")) }
+                        Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
                         IconButton(onClick = { month = month.plusMonths(1) }, enabled = month < thisMonth) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month")
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Next month", "Bulan depan"))
                         }
                     }
-                    OutlinedTextField(
-                        value = query, onValueChange = { query = it }, singleLine = true,
-                        placeholder = { Text("Search merchant, note, category") },
-                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") } },
-                        shape = MaterialTheme.shapes.extraLarge,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = LocalSemantic.current.card, focusedContainerColor = LocalSemantic.current.card,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    // Search + one Filter button (instead of two rows of chips)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = query, onValueChange = { query = it }, singleLine = true,
+                            placeholder = { Text(tr("Search", "Cari")) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, tr("Clear", "Padam")) } },
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = sem.card, focusedContainerColor = sem.card,
+                                unfocusedBorderColor = sem.hairline,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        val active = (if (filter != null) 1 else 0) + (if (payFilter != null) 1 else 0)
+                        androidx.compose.material3.BadgedBox(badge = { if (active > 0) androidx.compose.material3.Badge { Text("$active") } }) {
+                            androidx.compose.material3.IconButton(onClick = { filtersOpen = true },
+                                modifier = Modifier.size(56.dp).background(sem.card, CircleShape).border(1.dp, sem.hairline, CircleShape)) {
+                                Icon(Icons.Rounded.Tune, tr("Filter", "Tapis"))
+                            }
+                        }
+                    }
                     if (q.isNotEmpty()) FilterChip(
                         selected = allMonths, onClick = { allMonths = !allMonths },
-                        label = { Text(if (searching) "Searching all months…" else "Search all months") },
+                        label = { Text(if (searching) tr("Searching…", "Mencari…") else tr("Search all months", "Cari semua bulan")) },
                         leadingIcon = { Icon(Icons.Rounded.Search, null, Modifier.size(FilterChipDefaults.IconSize)) },
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                }
-            }
-            item {
-                val order = catalog().map { it.category }
-                val cats = all.map { it.category }.distinct().sortedBy { order.indexOf(it).let { i -> if (i < 0) 1000 else i } }
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("All") }) }
-                    items(cats) { c ->
-                        val v = categoryVisual(c)
-                        FilterChip(
-                            selected = filter == c, onClick = { filter = if (filter == c) null else c },
-                            label = { Text(c) },
-                            leadingIcon = { Icon(v.icon, null, tint = v.color, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
-                        )
+                    // Active filters as removable chips
+                    if (filter != null || payFilter != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOfNotNull(filter?.let { it to { filter = null } }, payFilter?.let { it to { payFilter = null } }).forEach { (label, clear) ->
+                            androidx.compose.material3.InputChip(selected = true, onClick = clear, label = { Text(label) },
+                                trailingIcon = { Icon(Icons.Rounded.Close, tr("Remove", "Buang"), Modifier.size(16.dp)) })
+                        }
                     }
                 }
             }
-            val payers = all.mapNotNull { it.source }.distinct().sorted()
-            if (payers.size > 1 || payFilter != null) item {
-                LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Text("Paid with", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 10.dp)) }
-                    items((payers + listOfNotNull(payFilter)).distinct()) { p ->
-                        FilterChip(selected = payFilter == p, onClick = { payFilter = if (payFilter == p) null else p }, label = { Text(p) })
-                    }
-                }
-            }
+            // Month summary in plain words
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${shown.size} transaction${if (shown.size == 1) "" else "s"}", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text(rm(total), style = Money.Medium)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Spent", "Dibelanja"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(rm(total), style = Money.Large)
+                    }
+                    Text(countOf(shown.size, "payment", "bayaran"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             error?.let { e -> item { Column(Modifier.padding(16.dp)) { Banner(Icons.Rounded.CloudOff, e, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant) } } }
@@ -169,15 +182,17 @@ fun ActivityScreen(
                 searchAll && found == null -> item { SurfaceCard(Modifier.padding(16.dp)) { SkeletonRows(4) } }
                 rows == null && loading -> item { SurfaceCard(Modifier.padding(16.dp)) { SkeletonRows(6) } }
                 shown.isEmpty() -> item {
+                    val filtered = query.isNotBlank() || filter != null || payFilter != null
                     EmptyState(
-                        if (query.isNotBlank() || filter != null || payFilter != null) Icons.Rounded.SearchOff else Icons.Rounded.Search,
-                        if (query.isNotBlank() || filter != null || payFilter != null) "No matches" else "Nothing in ${monthLabel(month)}",
-                        if (query.isNotBlank() || filter != null || payFilter != null) "Try another search or clear the filter." else "Transactions will appear here as you spend.",
+                        if (filtered) Icons.Rounded.SearchOff else Icons.Rounded.Search,
+                        if (filtered) tr("Nothing found", "Tiada hasil") else tr("No payments in ${monthLabel(month)}", "Tiada bayaran pada ${monthLabel(month)}"),
+                        if (filtered) tr("Try another word or remove a filter.", "Cuba perkataan lain atau buang penapis.")
+                        else tr("They show up here when you pay.", "Akan muncul di sini bila anda bayar."),
                     )
                 }
                 else -> shown.groupBy { it.date }.forEach { (date, dayRows) ->
                     item(key = "h-$date") {
-                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)) {
                             Text(dayLabel(date), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             Text(rm(dayRows.filter { it.counted }.sumOf { it.amount }), style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -186,10 +201,43 @@ fun ActivityScreen(
                         SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
                             dayRows.forEachIndexed { i, t ->
                                 TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) })
-                                if (i < dayRows.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                if (i < dayRows.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = sem.hairline)
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if (filtersOpen) {
+        val order = catalog().map { it.category }
+        val cats = all.map { it.category }.distinct().sortedBy { order.indexOf(it).let { i -> if (i < 0) 1000 else i } }
+        val payers = (all.mapNotNull { it.source } + listOfNotNull(payFilter)).distinct().sorted()
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { filtersOpen = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Filter", "Tapis"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    if (filter != null || payFilter != null) TextButton(onClick = { filter = null; payFilter = null }) { Text(tr("Clear all", "Padam semua")) }
+                }
+                Text(tr("CATEGORY", "KATEGORI"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cats.forEach { c ->
+                        val v = categoryVisual(c)
+                        FilterChip(selected = filter == c, onClick = { filter = if (filter == c) null else c }, label = { Text(c) },
+                            leadingIcon = { Icon(v.icon, null, tint = v.color, modifier = Modifier.size(FilterChipDefaults.IconSize)) })
+                    }
+                }
+                if (payers.isNotEmpty()) {
+                    Text(tr("PAID WITH", "DIBAYAR DENGAN"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        payers.forEach { p -> FilterChip(selected = payFilter == p, onClick = { payFilter = if (payFilter == p) null else p }, label = { Text(p) }) }
+                    }
+                }
+                androidx.compose.material3.Button(onClick = { filtersOpen = false }, modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp)) {
+                    Text(tr("Show ${countOf(shown.size, "payment", "bayaran")}", "Tunjuk ${countOf(shown.size, "payment", "bayaran")}"))
                 }
             }
         }

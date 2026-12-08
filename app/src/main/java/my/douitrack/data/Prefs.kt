@@ -135,6 +135,11 @@ class Prefs(context: Context) {
         get() = plain.getString("plan", null)
         set(v) = plain.edit().putString("plan", v).apply()
 
+    /** "en" | "ms" */
+    var language: String
+        get() = plain.getString("language", "en") ?: "en"
+        set(v) = plain.edit().putString("language", v).apply()
+
     var themeMode: String
         get() = plain.getString("theme_mode", "system") ?: "system"
         set(v) = plain.edit().putString("theme_mode", v).apply()
