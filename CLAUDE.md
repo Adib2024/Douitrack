@@ -20,7 +20,8 @@
   the app talks only to them with the `INGEST_TOKEN` bearer, never to tables directly.
 
 ## Pending: Play-ready auth migration (planned)
-- Snapshot of all public tables taken 2026-12-04 in schema `backup_20261204` (no API access; anon/authenticated revoked).
+- Snapshots of all public tables: `backup_20261204` and the newer `backup_20261208` (use this one; no API access,
+  anon/authenticated revoked).
   The owner is the `users` row with `is_owner = true`. After the new sign-in ships, restore the owner's rows from it
   by remapping `user_id` to the owner's new auth user id. Drop the schema only after the owner confirms the restore.
 - Decisions: Google sign-in + email OTP, open sign-up, everyone starts fresh (owner data restored from backup),
