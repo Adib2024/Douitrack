@@ -136,11 +136,22 @@ fun TxnListItem(t: TxnRow, onClick: () -> Unit, showDate: Boolean = false) {
                 showDate -> dayLabel(t.date) + " · " + t.category
                 else -> t.original ?: t.category
             }
-            Text(
-                meta, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (t.category == my.douitrack.parser.Categories.UNVERIFIED) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            // Where it was paid from (MAE, TNG, card…): small logo + name, then the short detail.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                val src = t.source?.takeIf { !t.pending }
+                if (src != null) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val logo = androidx.compose.runtime.remember(src) { SourceIcons.icon(ctx, src) }
+                    if (logo != null) {
+                        androidx.compose.foundation.Image(logo, null, Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.width(5.dp))
+                    }
+                }
+                Text(
+                    listOfNotNull(src, meta).joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (t.category == my.douitrack.parser.Categories.UNVERIFIED) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
