@@ -41,11 +41,15 @@ class NotificationParser(
         if (PROMO.containsMatchIn(lower) && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
         if (!refund && INCOMING.containsMatchIn(lower)) return incoming(n, src, raw, lower, money)
         if (amount == 0.0) return ParseResult.Skipped("zero amount")
+        // Phone wallet tap (Google Wallet): title is the card, text "MERCHANT MYR 29.20".
+        val tap = if (CARD_NAME.containsMatchIn(n.title.orEmpty().lowercase(Locale.ROOT))) TAP.find(n.text.orEmpty().trim()) else null
         // Spending only counts when the notification says it happened ("paid", "spent", "successful"…);
         // a price in an advert or reminder ("Just RM6.50/month…") is not a payment.
         // Banks only send alerts; wallet and shopping apps also send adverts, so those need the confirmation.
-        if (!refund && src.bank !in BANKS && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("not a payment confirmation")
+        if (!refund && tap == null && src.bank !in BANKS && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("not a payment confirmation")
         if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
+        // "RM35.83 is temporarily on hold": a pre-authorisation; the real charge is notified when fuelling ends.
+        if (HOLD.containsMatchIn(lower)) return ParseResult.Skipped("amount on hold, not charged yet")
 
         val isQr = QR.containsMatchIn(lower)
         val isTransfer = !isQr && TRANSFER.containsMatchIn(lower)
@@ -53,6 +57,8 @@ class NotificationParser(
         val savings = SAVINGS.containsMatchIn(lower)
         val merchant = when {
             savings && src.bank == Bank.MAE -> "MAE Tabung"
+            tap != null -> clean(tap.groupValues[1])
+            TOLL.containsMatchIn(lower) && extractMerchant(raw, refund) == null -> "Toll"
             else -> extractMerchant(raw, refund) ?: if (src.bank == Bank.SETEL) "Setel" else null
         }
 
@@ -80,7 +86,8 @@ class NotificationParser(
             }
             Bank.MAYBANK -> if (isCard) "Maybank CC" else "M2U"
             Bank.PBB -> if (isCard) "PB CC" else "PB"
-            else -> src.label ?: src.bank.label
+            else -> if (tap != null && CARD_NAME.containsMatchIn(lower)) cardSource(n.title.orEmpty()) ?: (src.label ?: src.bank.label)
+                else src.label ?: src.bank.label
         }
 
         val signed = if (refund) -amount else amount
@@ -107,7 +114,7 @@ class NotificationParser(
         if (CARD.containsMatchIn(lower)) return ParseResult.Skipped("card payment received")
         if (OWN_ACCOUNT.containsMatchIn(lower) || RELOAD.containsMatchIn(lower) || SAVINGS.containsMatchIn(lower))
             return ParseResult.Skipped("own money moved")
-        val payer = PAYER.findAll(raw).mapNotNull { m -> m.groupValues[1].takeIf { it.isNotBlank() } }
+        val payer = (PAYER.findAll(raw) + SENDER.findAll(raw)).mapNotNull { m -> m.groupValues[1].takeIf { it.isNotBlank() } }
             .map { it.replace(Regex("\\s+"), " ").trim().trim('.', ',', ' ').take(80) }
             .firstOrNull { !BAD_START.containsMatchIn(it) }
         val p = payer?.lowercase(Locale.ROOT)
@@ -181,6 +188,23 @@ class NotificationParser(
                 "|\\bcredit\\b(?!\\s+(card|limit))"
         )
         private val PROMO = Regex("\\b(off|vouchers?|promo|promotion|discount|deals?|sale|win|free|claim|offer|limited time|coins|rebate|grab it|shop now|hurry)\\b|%")
+        private val HOLD = Regex("\\b(temporarily on hold|on hold|held amount|pre-?auth(orisation|orization)?)\\b")
+        private val TOLL = Regex("\\btoll\\b")
+        private val CARD_NAME = Regex("\\b(master ?card|visa|amex|credit card|debit card|card)\\b|\\bplat(inum)?\\b")
+        private val TAP = Regex("^(.+?)\\s+(?:MYR|RM)\\s?[\\d,]+\\.\\d{2}$", RegexOption.IGNORE_CASE)
+        /** "Ali bin Abu has transferred RM 300.00 to you" — the sender comes first. */
+        private val SENDER = Regex("(?m)^\\s*(.+?)\\s+(?:has\\s+)?(?:transferred|sent)\\s+(?:you\\s+)?(?:RM|MYR)", RegexOption.IGNORE_CASE)
+        /** "Maybank MasterCard Ikhwan Plat" -> "Maybank CC"; other banks' cards keep the wallet's name. */
+        fun cardSource(title: String): String? {
+            val t = title.lowercase(Locale.ROOT)
+            val credit = !t.contains("debit")
+            return when {
+                t.contains("maybank") -> if (credit) "Maybank CC" else "MAE Debit"
+                t.contains("public bank") || t.contains("pbb") -> "PB CC"
+                t.contains("uob") -> "UOB CC"
+                else -> null
+            }
+        }
         private val BANKS = setOf(Bank.MAE, Bank.MAYBANK, Bank.PBB, Bank.GXBANK)
         /** Advert wording that never appears in a real payment alert. */
         private val AD = Regex("/\\s*(month|mth|mo|year|yr)\\b|\\bper (month|year)\\b|\\blearn more\\b|\\bapply now\\b|\\bsign up\\b|\\bt&cs? apply\\b|\\bterms apply\\b|\\bit'?s true\\b|\\bup to rm\\s?[\\d,]+\\b(?!\\.\\d\\d)")

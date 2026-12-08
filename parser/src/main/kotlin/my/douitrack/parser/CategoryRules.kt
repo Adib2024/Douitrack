@@ -5,14 +5,14 @@ data class Rule(val keyword: String, val category: String)
 /**
  * merchant contains keyword -> category. Case-insensitive, whole-word match
  * (so "tm" doesn't hit "Starbucks Utama"), longest keyword wins
- * (so "parking" beats "setel"). Same algorithm as the Edge Function.
+ * (so "parking" beats "setel"); a plural "s" is allowed. Same algorithm as the Edge Function.
  */
 class CategoryRules(rules: List<Rule>) {
     private val compiled: List<Pair<Rule, Regex>> = rules
         .map { Rule(normalize(it.keyword), it.category) }
         .filter { it.keyword.isNotEmpty() }
         .sortedByDescending { it.keyword.length }
-        .map { it to Regex("(^|[^a-z0-9])" + Regex.escape(it.keyword) + "($|[^a-z0-9])") }
+        .map { it to Regex("(^|[^a-z0-9])" + Regex.escape(it.keyword) + "s?($|[^a-z0-9])") }   // "mcdonald" matches "McDonalds"
 
     fun match(merchant: String?): String? {
         if (merchant.isNullOrBlank()) return null

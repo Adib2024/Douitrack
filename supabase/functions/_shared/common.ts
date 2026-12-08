@@ -73,7 +73,7 @@ export function categorise(merchant: string | null | undefined, rules: Rule[]): 
   for (const r of rules) {
     const kw = normalize(r.keyword);
     if (!kw) continue;
-    const re = new RegExp(`(^|[^a-z0-9])${escapeRe(kw)}($|[^a-z0-9])`);
+    const re = new RegExp(`(^|[^a-z0-9])${escapeRe(kw)}s?($|[^a-z0-9])`);   // "mcdonald" matches "McDonalds"
     if (re.test(m) && (!best || kw.length > best.keyword.length)) best = { keyword: kw, category: r.category };
   }
   return best?.category ?? null;
