@@ -26,7 +26,7 @@ const CUR_RE = /^[A-Z]{3}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** "app" = an app that charged your card (Setel, TNG, Grab…), "card" = the card's own alert. */
-const APP_VIA_CARD = /using your (?:bank |credit |debit )?card|paid (?:with|by) (?:your )?(?:bank |credit |debit )?card|charged to your (?:\w+ )?card/i;
+const APP_VIA_CARD = /using your (?:bank |credit |debit )?card|returned to your (?:debit or credit |bank )?card|paid (?:with|by) (?:your )?(?:bank |credit |debit )?card|charged to your (?:\w+ )?card/i;
 const CARD_SRC = /\bCC\b|debit|card|kad/i;
 const CARD_RAW = /card transaction|with your (?:\w+ )*(?:master ?card|visa|debit card|credit card|card)|kad (?:kredit|debit)/i;
 /** Card alert that is a pre-authorisation hold by the app: "SETEL FUEL PASSTHROU" RM40 vs Setel RM14.75. */

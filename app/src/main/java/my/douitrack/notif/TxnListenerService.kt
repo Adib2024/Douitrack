@@ -17,6 +17,8 @@ import my.douitrack.work.WalletCheckWorker
 class TxnListenerService : NotificationListenerService() {
     private companion object {
         const val WINDOW = 5 * 60_000L
+        const val EMAIL_WINDOW = 36 * 3600_000L
+        val EMAIL_APPS = setOf("com.google.android.gm", "com.microsoft.office.outlook", "com.samsung.android.email.provider", "com.yahoo.mobile.client.android.mail")
         /** Chat/mail apps: RM amounts there are conversations, not payments. Never suggested. */
         val NOT_PAYMENT_APPS = setOf(
             "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.google.android.apps.messaging",
@@ -103,8 +105,10 @@ class TxnListenerService : NotificationListenerService() {
                 val t = r.txn
                 // One payment can notify twice from different apps (e.g. Samsung Wallet + Maybank card alert,
                 // Setel + card). Same amount from another source within 5 min = same payment; keep the first.
-                val other = db.txns().sameAmountBetween(t.amount, n.postedAt - WINDOW, n.postedAt + WINDOW)
-                    .firstOrNull { it.id != t.id && it.source != t.source }
+                // Emails arrive late (hours after the bank's own alert), so they get a wider window.
+                val window = if (n.packageName in EMAIL_APPS) EMAIL_WINDOW else WINDOW
+                val other = db.txns().sameAmountBetween(t.amount, n.postedAt - window, n.postedAt + window)
+                    .firstOrNull { it.id != t.id && (it.category == "Income") == (t.category == "Income") && (it.source != t.source || (db.rawLog().pkgOf(it.id) ?: n.packageName) != n.packageName) }
                 val inserted = other == null && db.txns().insertIgnore(
                     LocalTxn(id = t.id, date = t.date, amount = t.amount, merchant = t.merchant,
                         category = t.category, source = t.source, raw = t.raw, createdAt = n.postedAt,

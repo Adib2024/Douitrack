@@ -68,6 +68,9 @@ interface RawLogDao {
     @Query("DELETE FROM raw_log WHERE id NOT IN (SELECT id FROM raw_log ORDER BY id DESC LIMIT 500)")
     suspend fun prune()
     @Query("DELETE FROM raw_log") suspend fun clear()
+    /** Which app a queued payment came from (for cross-app dedupe). */
+    @Query("SELECT pkg FROM raw_log WHERE txnId = :id LIMIT 1") suspend fun pkgOf(id: String): String?
+    @Query("UPDATE raw_log SET result = :result, txnId = :txnId WHERE id = :id") suspend fun mark(id: Long, result: String, txnId: String)
 }
 
 @Dao

@@ -86,6 +86,13 @@ class Prefs(context: Context) {
         plain.edit().putString("paid_with_by_shop", j.toString()).apply()
     }
 
+    /** Payments you marked "Looks right" in Check these (newest last, max 500). */
+    val reviewedIds: Set<String> get() = plain.getString("reviewed_ids", "")!!.split('\n').filter { it.isNotEmpty() }.toSet()
+    fun markReviewed(id: String) {
+        val all = (plain.getString("reviewed_ids", "")!!.split('\n').filter { it.isNotEmpty() && it != id } + id).takeLast(500)
+        plain.edit().putString("reviewed_ids", all.joinToString("\n")).apply()
+    }
+
     /** Nudge after Samsung Wallet payments that MAE doesn't notify about. */
     var walletReminder: Boolean
         get() = plain.getBoolean("wallet_reminder", true)

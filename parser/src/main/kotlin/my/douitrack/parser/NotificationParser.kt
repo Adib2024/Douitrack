@@ -48,8 +48,9 @@ class NotificationParser(
         // Banks only send alerts; wallet and shopping apps also send adverts, so those need the confirmation.
         if (!refund && tap == null && src.bank !in BANKS && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("not a payment confirmation")
         if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
-        // "RM35.83 is temporarily on hold": a pre-authorisation; the real charge is notified when fuelling ends.
-        if (HOLD.containsMatchIn(lower)) return ParseResult.Skipped("amount on hold, not charged yet")
+        // Setel's "RM35.83 is temporarily on hold" is the fuel you pumped (its history shows that charge); the card's
+        // own RM40 hold for it is paired with it on the server. Other apps' holds are not charges yet.
+        if (src.bank != Bank.SETEL && HOLD.containsMatchIn(lower)) return ParseResult.Skipped("amount on hold, not charged yet")
 
         val isQr = QR.containsMatchIn(lower)
         val isTransfer = !isQr && TRANSFER.containsMatchIn(lower)

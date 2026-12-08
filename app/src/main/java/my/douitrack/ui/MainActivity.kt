@@ -62,7 +62,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     PLAN("Plan", Icons.Rounded.Flag),
 }
 
-private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY }
+private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY, REVIEW }
 
 class MainActivity : FragmentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
@@ -262,6 +262,7 @@ class MainActivity : FragmentActivity() {
                             Sub.BUDGET -> BudgetScreen(pad, onBack = back)
                             Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = back)
                             Sub.WEEKLY -> WeeklyScreen(pad, onBack = { sub = Sub.NONE })
+                            Sub.REVIEW -> ReviewScreen(pad, onBack = back, onOpenTxn = { openTxn = it })
                             Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = {
                                 scanUris.value = null; sub = Sub.NONE
                                 // Camera photos of receipts are only needed for the scan.
@@ -270,7 +271,7 @@ class MainActivity : FragmentActivity() {
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList,
-                                    onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS })
+                                    onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS }, onOpenReview = { sub = Sub.REVIEW })
                                 Tab.ACCOUNTS -> AccountsScreen(pad)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY })

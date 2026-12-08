@@ -18,9 +18,11 @@ class RealSamplesTest {
     @Test fun cryptoPriceAlertIsNotSpending() =
         skipped(p("co.bitx.android.wallet", "Price jump for XRP", "Now trading at MYR 3.22. Check your portfolio"))
 
-    @Test fun setelHoldIsNotSpending() =
-        skipped(p("com.setel.mobile", "RM35.83 is temporarily on hold",
-            "You'll only be charged for the actual fuel you pump. Any unused amount will be returned to your debit or credit card."))
+    @Test fun setelHoldIsTheFuelCharge() {
+        val t = (p("com.setel.mobile", "RM35.83 is temporarily on hold",
+            "You'll only be charged for the actual fuel you pump. Any unused amount will be returned to your debit or credit card.") as ParseResult.Expense).txn
+        assertEquals(35.83, t.amount, 0.0); assertEquals(Categories.FUEL, t.category)
+    }
 
     @Test fun setelCompletedStillCounts() {
         val r = p("com.setel.mobile", "Fuelling completed!", "You've paid RM14.75 using your bank card and earned 14 Mesra Rewards points.")

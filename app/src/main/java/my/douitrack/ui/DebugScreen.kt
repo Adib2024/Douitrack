@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.douitrack.Graph
 import my.douitrack.data.RawLog
+import my.douitrack.parser.NotificationParser
 import my.douitrack.parser.Bank
 import my.douitrack.parser.Notif
 import my.douitrack.parser.SourceApp
@@ -107,6 +108,9 @@ fun DebugScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues
                 Column(Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${fmt.format(Date(l.postedAt))} · ${l.pkg}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                        if (l.text != null && l.result.startsWith("SKIPPED") &&
+                            NotificationParser.parseMoney(listOfNotNull(l.title, l.text).joinToString("\n"))?.myr != null)
+                            TextButton(onClick = { scope.launch { countAnyway(l) } }) { Text("Add as payment") }
                         if (l.text != null) TextButton(onClick = { copyFixture(ctx, l) }) { Text("Copy") }
                     }
                     l.title?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -117,6 +121,22 @@ fun DebugScreen(contentPadding: androidx.compose.foundation.layout.PaddingValues
             }
         }
     }
+}
+
+/** "Count it anyway": a skipped notification that was a real payment. Added with no category; fix it in the payment sheet. */
+private suspend fun countAnyway(l: RawLog) {
+    val raw = listOfNotNull(l.title, l.text).joinToString("\n")
+    val amount = NotificationParser.parseMoney(raw)?.myr ?: return
+    val src = Graph.prefs.sources.firstOrNull { it.packageName == l.pkg }
+    val id = "manual-" + java.util.UUID.randomUUID()
+    Graph.db.txns().upsert(my.douitrack.data.LocalTxn(
+        id = id, date = java.time.Instant.ofEpochMilli(l.postedAt).atZone(NotificationParser.MY_ZONE).toLocalDate().toString(),
+        amount = amount, merchant = NotificationParser.extractMerchant(raw), category = "Misc",
+        source = src?.label ?: src?.bank?.label ?: l.pkg, raw = raw, origin = "manual", createdAt = l.postedAt,
+    ))
+    Graph.db.rawLog().mark(l.id, "ADDED by you: RM%.2f".format(amount), id)
+    my.douitrack.work.UploadWorker.enqueue(Graph.app)
+    AppModel.changed()
 }
 
 /** Copies the notification in the parser fixture format, ready to paste into parser/src/test/resources/fixtures. */

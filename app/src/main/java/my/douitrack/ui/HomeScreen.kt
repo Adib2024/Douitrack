@@ -63,8 +63,10 @@ fun HomeScreen(
     onOpenInsights: () -> Unit = {}, onOpenBudget: () -> Unit = {},
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     onOpenSettings: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
+    val checks = rememberCheckCount()
     val scope = rememberCoroutineScope()
     val summary by AppModel.summary.collectAsState()
     val loading by AppModel.loading.collectAsState()
@@ -84,6 +86,7 @@ fun HomeScreen(
             summary = summary, pending = pending.map { it.toRow() }, loading = loading, error = error,
             access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
             onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState, onOpenSettings = onOpenSettings,
+            checkCount = checks, onOpenReview = onOpenReview,
             updateBanner = {
                 Column {
                     UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp))
@@ -104,6 +107,8 @@ fun HomeContent(
     onOpenInsights: () -> Unit = {},
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     onOpenSettings: () -> Unit = {},
+    checkCount: Int = 0,
+    onOpenReview: () -> Unit = {},
 ) {
     val sem = LocalSemantic.current
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
@@ -138,8 +143,7 @@ fun HomeContent(
 
         // Heads-up for budget lines close to or over the limit.
         val hot = s.lines.filter { it.fraction >= 0.85 }.sortedByDescending { it.fraction }
-        val unverified = s.recent.count { it.category == Categories.UNVERIFIED || it.category == Categories.MISC }
-        if (hot.isNotEmpty() || unverified > 0) {
+        if (hot.isNotEmpty() || checkCount > 0) {
             item {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     hot.forEach { l ->
@@ -151,9 +155,9 @@ fun HomeContent(
                             if (over) MaterialTheme.colorScheme.errorContainer else sem.warningContainer,
                         )
                     }
-                    if (unverified > 0) {
-                        Banner(Icons.Rounded.WarningAmber, if (unverified > 1) "$unverified recent transactions need a category" else "1 recent transaction needs a category",
-                            sem.warning, sem.warningContainer, "Review") { onSeeAll(Categories.UNVERIFIED) }
+                    if (checkCount > 0) {
+                        Banner(Icons.Rounded.WarningAmber, if (checkCount > 1) "$checkCount payments to check" else "1 payment to check",
+                            sem.warning, sem.warningContainer, "Check") { onOpenReview() }
                     }
                 }
             }
