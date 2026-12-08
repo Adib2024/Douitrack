@@ -15,3 +15,20 @@ text: You have paid RM12.00 to ZUS COFFEE KAJANG. Voucher RM2.00 applied.
 expect: expense
 amount: 12.00
 category: Food - Coffee
+---
+# TNG advert with a monthly price (real sample, name removed)
+package: my.com.tngdigital.ewallet
+text: Hi ALI BIN ABU, It's true. Just RM6.50/month for up to RM20,000 Critical Illness & Personal Accident coverage with GE Insure. Learn more.
+expect: skipped
+---
+# A price without any "paid/successful" wording from a wallet app is not a payment
+package: my.com.tngdigital.ewallet
+text: Your Toll bill of RM12.40 is due soon. Top up now to avoid disruption.
+expect: skipped
+---
+# Real TNG transfer still counts
+package: my.com.tngdigital.ewallet
+title: DuitNow Transfer is successful!
+text: You have successfully transferred RM 50.00 to AHMAD BIN ALI.
+expect: expense
+amount: 50.00

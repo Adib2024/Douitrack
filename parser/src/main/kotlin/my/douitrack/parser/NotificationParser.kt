@@ -37,9 +37,14 @@ class NotificationParser(
         val lower = raw.lowercase(Locale.ROOT)
         val refund = REFUND.containsMatchIn(lower)
         // Wallet/shopping apps advertise with amounts ("RM5 off!"); only confirmations are real.
+        if (AD.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
         if (PROMO.containsMatchIn(lower) && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
         if (!refund && INCOMING.containsMatchIn(lower)) return incoming(n, src, raw, lower, money)
         if (amount == 0.0) return ParseResult.Skipped("zero amount")
+        // Spending only counts when the notification says it happened ("paid", "spent", "successful"…);
+        // a price in an advert or reminder ("Just RM6.50/month…") is not a payment.
+        // Banks only send alerts; wallet and shopping apps also send adverts, so those need the confirmation.
+        if (!refund && src.bank !in BANKS && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("not a payment confirmation")
         if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
 
         val isQr = QR.containsMatchIn(lower)
@@ -176,6 +181,9 @@ class NotificationParser(
                 "|\\bcredit\\b(?!\\s+(card|limit))"
         )
         private val PROMO = Regex("\\b(off|vouchers?|promo|promotion|discount|deals?|sale|win|free|claim|offer|limited time|coins|rebate|grab it|shop now|hurry)\\b|%")
+        private val BANKS = setOf(Bank.MAE, Bank.MAYBANK, Bank.PBB, Bank.GXBANK)
+        /** Advert wording that never appears in a real payment alert. */
+        private val AD = Regex("/\\s*(month|mth|mo|year|yr)\\b|\\bper (month|year)\\b|\\blearn more\\b|\\bapply now\\b|\\bsign up\\b|\\bt&cs? apply\\b|\\bterms apply\\b|\\bit'?s true\\b|\\bup to rm\\s?[\\d,]+\\b(?!\\.\\d\\d)")
         private val CONFIRMED = Regex("\\b(paid|payment|spent|charged|successful|successfully|berjaya|transaction|purchase|debited|transferred|pembayaran|order placed)\\b")
         private val QR = Regex("\\bqr|scan\\s*(&|and)?\\s*pay")
         private val TRANSFER = Regex("\\b(transfer|transferred|duitnow|pindahan|dipindahkan|sent to|send to)\\b")
