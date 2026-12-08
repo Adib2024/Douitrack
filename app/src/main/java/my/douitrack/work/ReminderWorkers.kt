@@ -139,3 +139,37 @@ class WeeklyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
     }
 }
+
+/** Daily ~9 am: on the 1st (or the next run after it), "November wrapped: RM X". Once per month. */
+class MonthlyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        if (!Graph.prefs.monthlyReport || Graph.prefs.token.isEmpty()) return Result.success()
+        val now = LocalDateTime.now(NotificationParser.MY_ZONE)
+        if (now.dayOfMonth > 3 || now.hour < 8) return Result.success()
+        val month = java.time.YearMonth.from(now).minusMonths(1)
+        if (Graph.prefs.lastMonthlyNotified == month.toString()) return Result.success()
+        val r = runCatching {
+            my.douitrack.ui.buildReport(month, my.douitrack.ui.loadMonth(month),
+                runCatching { my.douitrack.ui.loadMonth(month.minusMonths(1)) }.getOrNull())
+        }.getOrNull() ?: return Result.retry()
+        if (r.payments == 0) { Graph.prefs.lastMonthlyNotified = month.toString(); return Result.success() }
+        val money = String.format(Locale.US, "RM %,.2f", r.total)
+        Reminders.monthly(applicationContext, month.toString(), "${my.douitrack.ui.monthName(month)} wrapped: $money",
+            listOf(my.douitrack.ui.reportBlurb(r), "tap to see your month").filter { it.isNotEmpty() }.joinToString(" · "))
+        Graph.prefs.lastMonthlyNotified = month.toString()
+        return Result.success()
+    }
+
+    companion object {
+        fun schedule(ctx: Context) {
+            val now = LocalDateTime.now(NotificationParser.MY_ZONE)
+            var next = now.toLocalDate().atTime(9, 0)
+            if (!next.isAfter(now)) next = next.plusDays(1)
+            val req = PeriodicWorkRequestBuilder<MonthlyWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(Duration.between(now, next).toMinutes(), TimeUnit.MINUTES)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("monthly", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+    }
+}

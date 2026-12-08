@@ -27,6 +27,7 @@ class DouitrackApp : Application() {
         my.douitrack.work.EveningWorker.schedule(this)
         my.douitrack.work.UpdateCheckWorker.schedule(this)
         my.douitrack.work.WeeklyWorker.schedule(this)
+        my.douitrack.work.MonthlyWorker.schedule(this)
     }
 }
 

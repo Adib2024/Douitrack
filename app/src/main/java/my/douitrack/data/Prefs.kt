@@ -117,6 +117,16 @@ class Prefs(context: Context) {
         set(v) = plain.edit().putBoolean("apps_chosen", v).apply()
 
     /** "system" | "light" | "dark" */
+    /** 1st of the month: "November wrapped" notification. */
+    var monthlyReport: Boolean
+        get() = plain.getBoolean("monthly_report", true)
+        set(v) = plain.edit().putBoolean("monthly_report", v).apply()
+
+    /** "2026-11" once that month's report was notified. */
+    var lastMonthlyNotified: String?
+        get() = plain.getString("last_monthly_notified", null)
+        set(v) = plain.edit().putString("last_monthly_notified", v).apply()
+
     var weeklySummary: Boolean
         get() = plain.getBoolean("weekly_summary", true)
         set(v) = plain.edit().putBoolean("weekly_summary", v).apply()

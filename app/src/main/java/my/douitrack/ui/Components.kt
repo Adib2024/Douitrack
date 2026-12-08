@@ -78,13 +78,15 @@ fun SurfaceCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
         color = LocalSemantic.current.card,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalSemantic.current.hairline),
     ) { Column(Modifier.padding(vertical = 4.dp), content = content) }
 }
 
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+    Row(modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action) }
     }
 }
@@ -96,14 +98,14 @@ fun BudgetBar(fraction: Double, modifier: Modifier = Modifier, height: Dp = 8.dp
     val anim by animateFloatAsState(fraction.toFloat().coerceIn(0f, 1f), tween(700), label = "bar")
     val sem = LocalSemantic.current
     val color = when {
-        onBrand -> Color.White
+        onBrand -> if (fraction >= 1.0) Color(0xFFF87171) else Color(0xFF5EEAD4)
         tint != null -> tint
         progress -> MaterialTheme.colorScheme.primary
         fraction >= 1.0 -> MaterialTheme.colorScheme.error
         fraction >= 0.85 -> sem.warning
         else -> MaterialTheme.colorScheme.primary
     }
-    val track = if (onBrand) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant
+    val track = if (onBrand) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
     Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(anim).clip(CircleShape).background(color))
         if (pace != null) {
@@ -190,12 +192,12 @@ fun SettingsRow(
         Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(34.dp).background(tint.copy(alpha = 0.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         trailing?.invoke()

@@ -25,6 +25,8 @@ object Reminders {
     private const val ID_EVENING = 1002
     private const val ID_INSTALMENT = 1004
     private const val ID_WEEKLY = 1005
+    private const val ID_MONTHLY = 1006
+    const val EXTRA_MONTH = "month"          // "2026-11" for the report
 
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
@@ -116,6 +118,22 @@ object Reminders {
         )
         NotificationManagerCompat.from(ctx).notify(ID_WEEKLY, NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_douitrack).setContentTitle("Your week: $total").setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
+    }
+
+    /** "November wrapped: RM 1,234.00" -> opens that month's report. */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun monthly(ctx: Context, month: String, title: String, text: String) {
+        if (!canPost(ctx)) return
+        ensureChannel(ctx)
+        val pi = PendingIntent.getActivity(
+            ctx, ID_MONTHLY,
+            Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN, "report").putExtra(EXTRA_MONTH, month)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        NotificationManagerCompat.from(ctx).notify(ID_MONTHLY, NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_douitrack).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
     }
 

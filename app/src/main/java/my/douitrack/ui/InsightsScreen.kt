@@ -57,7 +57,7 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onOpenWeek: () -> Unit = {}) {
+fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, onOpenWeek: () -> Unit = {}, onOpenReport: (YearMonth) -> Unit = {}) {
     val thisMonth = YearMonth.from(today())
     var month by remember { mutableStateOf(thisMonth) }
     val initialBudget = AppModel.summary.value?.totalBudget ?: Categories.BUDGETS.values.sum()
@@ -114,6 +114,10 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
                 SurfaceCard(Modifier.padding(top = 10.dp), onClick = onOpenWeek) {
                     SettingsRow(Icons.Rounded.DateRange, "This week", "Week so far vs last week, day by day", onClick = onOpenWeek)
                 }
+            }
+            item {
+                val rm2 = if (month == thisMonth) month.minusMonths(1) else month
+                ReportEntry(rm2) { onOpenReport(rm2) }
             }
 
             // ── Calendar

@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import my.douitrack.Graph
 import my.douitrack.ui.theme.DouitrackTheme
 
@@ -62,13 +63,15 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     PLAN("Plan", Icons.Rounded.Flag),
 }
 
-private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY, REVIEW }
+private enum class Sub { NONE, SETTINGS, SOURCES, LOG, BUDGET, SCAN, INSTALMENTS, WEEKLY, REVIEW, REPORT }
 
 class MainActivity : FragmentActivity() {
     /** Set when a reminder notification is tapped: open Add with this "Paid with". */
     private val openAdd = mutableStateOf<String?>(null)
     private val openHome = mutableStateOf(false)
     private val openWeekly = mutableStateOf(false)
+    /** "2026-11" when the monthly report notification is tapped. */
+    private val openReport = mutableStateOf<String?>(null)
     /** Images shared to Douitrack (or picked) to read payments from. */
     private val scanUris = mutableStateOf<List<Uri>?>(null)
     /** Token from a setup link that would replace a different saved one — waits for the user to confirm. */
@@ -129,6 +132,10 @@ class MainActivity : FragmentActivity() {
             openWeekly.value = true
             intent.removeExtra(Reminders.EXTRA_OPEN)
         }
+        if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "report") {
+            openReport.value = intent.getStringExtra(Reminders.EXTRA_MONTH) ?: java.time.YearMonth.from(today()).minusMonths(1).toString()
+            intent.removeExtra(Reminders.EXTRA_OPEN)
+        }
         if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "add") {
             openAdd.value = intent.getStringExtra(Reminders.EXTRA_METHOD) ?: "Cash"
             intent.removeExtra(Reminders.EXTRA_OPEN)
@@ -168,6 +175,8 @@ class MainActivity : FragmentActivity() {
                     return@DouitrackTheme
                 }
                 var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+                // Screens opened from Settings go back to Settings.
+                var fromSettings by rememberSaveable { mutableStateOf(false) }
                 var sub by rememberSaveable { mutableStateOf(Sub.NONE) }
                 var activityFilter by rememberSaveable { mutableStateOf<String?>(null) }
                 var openTxn by remember { mutableStateOf<TxnRow?>(null) }
@@ -187,6 +196,9 @@ class MainActivity : FragmentActivity() {
                     val u = photoUri
                     if (ok && u != null) scanUris.value = listOf(u)
                 }
+                var reportMonth by rememberSaveable { mutableStateOf(java.time.YearMonth.from(today()).minusMonths(1).toString()) }
+                val goReport = openReport.value
+                LaunchedEffect(goReport) { if (goReport != null) { reportMonth = goReport; fromSettings = false; sub = Sub.REPORT; openReport.value = null } }
                 val goWeekly = openWeekly.value
                 LaunchedEffect(goWeekly) { if (goWeekly) { sub = Sub.WEEKLY; openWeekly.value = false } }
                 val goHome = openHome.value
@@ -214,8 +226,6 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
-                // Screens opened from Settings go back to Settings.
-                var fromSettings by rememberSaveable { mutableStateOf(false) }
                 val back: () -> Unit = {
                     sub = if (fromSettings && sub != Sub.SETTINGS && sub != Sub.NONE) Sub.SETTINGS else Sub.NONE
                     if (sub == Sub.NONE) fromSettings = false
@@ -227,16 +237,25 @@ class MainActivity : FragmentActivity() {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
-                        if (sub == Sub.NONE) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        if (sub == Sub.NONE) androidx.compose.foundation.layout.Column {
+                          androidx.compose.material3.HorizontalDivider(color = my.douitrack.ui.theme.LocalSemantic.current.hairline)
+                          NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                             Tab.entries.forEach { t ->
                                 NavigationBarItem(
                                     selected = tab == t,
                                     onClick = { tab = t; if (t == Tab.ACTIVITY) activityFilter = null },
                                     icon = { Icon(t.icon, contentDescription = t.label) },
                                     label = { Text(t.label) },
-                                    colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
+                                    colors = NavigationBarItemDefaults.colors(
+                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                                 )
                             }
+                          }
                         }
                     },
                     floatingActionButton = {
@@ -256,6 +275,7 @@ class MainActivity : FragmentActivity() {
                         when (s) {
                             Sub.SETTINGS -> SettingsScreen(pad, onBack = back,
                                 onOpenSources = { sub = Sub.SOURCES }, onOpenLog = { sub = Sub.LOG }, onOpenBudget = { sub = Sub.BUDGET }, onOpenInstalments = { sub = Sub.INSTALMENTS },
+                                onOpenReport = { reportMonth = java.time.YearMonth.from(today()).minusMonths(1).toString(); sub = Sub.REPORT },
                                 onOpenPlan = { s2 -> fromSettings = false; sub = Sub.NONE; if (s2 == 2) tab = Tab.ACCOUNTS else { planSection = s2; tab = Tab.PLAN } })
                             Sub.SOURCES -> PaymentAppsScreen(pad, onBack = back)
                             Sub.LOG -> DebugScreen(pad, onBack = back)
@@ -263,6 +283,7 @@ class MainActivity : FragmentActivity() {
                             Sub.INSTALMENTS -> InstalmentsScreen(pad, onBack = back)
                             Sub.WEEKLY -> WeeklyScreen(pad, onBack = { sub = Sub.NONE })
                             Sub.REVIEW -> ReviewScreen(pad, onBack = back, onOpenTxn = { openTxn = it })
+                            Sub.REPORT -> ReportScreen(pad, java.time.YearMonth.parse(reportMonth), onBack = back, onOpenTxn = { openTxn = it })
                             Sub.SCAN -> ScanScreen(pad, scanUris.value.orEmpty(), onDone = {
                                 scanUris.value = null; sub = Sub.NONE
                                 // Camera photos of receipts are only needed for the scan.
@@ -274,7 +295,8 @@ class MainActivity : FragmentActivity() {
                                     onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS }, onOpenReview = { sub = Sub.REVIEW })
                                 Tab.ACCOUNTS -> AccountsScreen(pad)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
-                                Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY })
+                                Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY },
+                                    onOpenReport = { m -> reportMonth = m.toString(); fromSettings = false; sub = Sub.REPORT })
                                 Tab.PLAN -> PlanScreen(pad, itemDraft, onDraftUsed = { itemDraft = null }, openSection = planSection, onSectionUsed = { planSection = null })
                             }
                         }

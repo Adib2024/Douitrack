@@ -3,6 +3,7 @@ package my.douitrack.ui
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -217,7 +218,8 @@ private fun Hero(s: Summary) {
         else -> "On track"
     }
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brand.HeroGradient).padding(22.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brand.HeroGradient)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp)).padding(24.dp)
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {

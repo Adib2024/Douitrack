@@ -76,7 +76,7 @@ fun lineVisual(line: String): Visual = lineVisuals[line] ?: customVisual(line)
 @Composable
 fun IconBadge(v: Visual, size: Dp = 40.dp, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(size).background(v.color.copy(alpha = 0.14f), CircleShape),
+        modifier.size(size).background(v.color.copy(alpha = 0.10f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(v.icon, contentDescription = null, tint = v.color, modifier = Modifier.size(size * 0.5f))
