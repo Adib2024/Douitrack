@@ -221,47 +221,46 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, 
                 MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, tr("Turn on", "Hidupkan")) { openNotificationAccess(ctx) }
         }
 
-        val ink = MaterialTheme.colorScheme.onSurface
         Group(tr("Tracking", "Penjejakan")) {
             SettingsRow(Icons.Rounded.Notifications, tr("Notification access", "Akses notifikasi"),
                 if (access) tr("Reads your payment alerts", "Membaca notifikasi bayaran") else tr("Off — nothing is tracked", "Mati — tiada yang dijejak"),
-                tint = if (access) ink else MaterialTheme.colorScheme.error,
+                tint = if (access) Color(0xFF10B981) else MaterialTheme.colorScheme.error,
                 trailing = { StatusPill(if (access) tr("On", "Hidup") else tr("Off", "Mati"), if (access) sem.success else MaterialTheme.colorScheme.error) }) { openNotificationAccess(ctx) }
             Hairline()
-            SettingsRow(Icons.Rounded.Apps, tr("Payment apps", "Aplikasi bayaran"), tr("${Graph.prefs.sources.count { it.enabled }} apps", "${Graph.prefs.sources.count { it.enabled }} aplikasi"), tint = ink, onClick = onOpenSources)
+            SettingsRow(Icons.Rounded.Apps, tr("Payment apps", "Aplikasi bayaran"), tr("${Graph.prefs.sources.count { it.enabled }} apps", "${Graph.prefs.sources.count { it.enabled }} aplikasi"), tint = Color(0xFF0EA5E9), onClick = onOpenSources)
             Hairline()
-            SettingsRow(Icons.Rounded.NotificationsActive, tr("Reminders", "Peringatan"), tr("Daily, weekly and monthly", "Harian, mingguan dan bulanan"), tint = ink) { dialog = "reminders" }
+            SettingsRow(Icons.Rounded.NotificationsActive, tr("Reminders", "Peringatan"), tr("Daily, weekly and monthly", "Harian, mingguan dan bulanan"), tint = Color(0xFFF43F5E)) { dialog = "reminders" }
             Hairline()
-            SettingsRow(Icons.Rounded.BatteryChargingFull, tr("Battery", "Bateri"), tr("Set to Unrestricted", "Tetapkan ke Tanpa had"), tint = ink) { openAppDetails(ctx) }
+            SettingsRow(Icons.Rounded.BatteryChargingFull, tr("Battery", "Bateri"), tr("Set to Unrestricted", "Tetapkan ke Tanpa had"), tint = Color(0xFF22C55E)) { openAppDetails(ctx) }
             Hairline()
-            SettingsRow(Icons.Rounded.BugReport, tr("Notification log", "Log notifikasi"), tr("What the app read", "Apa yang dibaca"), tint = ink, onClick = onOpenLog)
+            SettingsRow(Icons.Rounded.BugReport, tr("Notification log", "Log notifikasi"), tr("What the app read", "Apa yang dibaca"), tint = Color(0xFF64748B), onClick = onOpenLog)
         }
         Group(tr("Money", "Wang")) {
-            SettingsRow(Icons.Rounded.AccountBalanceWallet, tr("Budget & income", "Bajet & pendapatan"), tint = ink, onClick = onOpenBudget)
+            SettingsRow(Icons.Rounded.AccountBalanceWallet, tr("Budget & income", "Bajet & pendapatan"), tint = Color(0xFFF59E0B), onClick = onOpenBudget)
             Hairline()
-            SettingsRow(Icons.Rounded.Category, tr("Categories", "Kategori"), tint = ink, onClick = onOpenBudget)
-            if (onOpenInstalments != null) { Hairline(); SettingsRow(Icons.Rounded.CalendarMonth, tr("Instalments", "Ansuran"), tint = ink, onClick = onOpenInstalments) }
+            SettingsRow(Icons.Rounded.Category, tr("Categories", "Kategori"), tint = Color(0xFFF97316), onClick = onOpenBudget)
+            if (onOpenInstalments != null) { Hairline(); SettingsRow(Icons.Rounded.CalendarMonth, tr("Instalments", "Ansuran"), tint = Color(0xFFA855F7), onClick = onOpenInstalments) }
             if (onOpenPlan != null) {
-                Hairline(); SettingsRow(Icons.Rounded.AccountBalance, tr("Accounts", "Akaun"), tint = ink) { onOpenPlan(2) }
-                Hairline(); SettingsRow(Icons.Rounded.Groups, tr("Split bills", "Kongsi bil"), tint = ink) { onOpenPlan(3) }
+                Hairline(); SettingsRow(Icons.Rounded.AccountBalance, tr("Accounts", "Akaun"), tint = Color(0xFF3B82F6)) { onOpenPlan(2) }
+                Hairline(); SettingsRow(Icons.Rounded.Groups, tr("Split bills", "Kongsi bil"), tint = Color(0xFFEC4899)) { onOpenPlan(3) }
             }
             Hairline()
-            SettingsRow(Icons.Rounded.Person, tr("Your names", "Nama anda"), tr("Transfers to yourself", "Pindahan ke diri sendiri"), tint = ink) { dialog = "names" }
+            SettingsRow(Icons.Rounded.Person, tr("Your names", "Nama anda"), tr("Transfers to yourself", "Pindahan ke diri sendiri"), tint = Color(0xFF8B5CF6)) { dialog = "names" }
         }
         Group(tr("Reports", "Laporan")) {
             if (onOpenReport != null) {
-                SettingsRow(Icons.Rounded.Insights, tr("Monthly report", "Laporan bulanan"), tr("How last month went", "Ringkasan bulan lepas"), tint = ink, onClick = onOpenReport)
+                SettingsRow(Icons.Rounded.Insights, tr("Monthly report", "Laporan bulanan"), tr("How last month went", "Ringkasan bulan lepas"), tint = Color(0xFF14B8A6), onClick = onOpenReport)
                 Hairline()
             }
-            SettingsRow(Icons.Rounded.TableChart, tr("Export to spreadsheet", "Eksport ke spreadsheet"), tr("Excel / Google Sheets", "Excel / Google Sheets"), tint = ink) { dialog = "export" }
+            SettingsRow(Icons.Rounded.TableChart, tr("Export to spreadsheet", "Eksport ke spreadsheet"), tr("Excel / Google Sheets", "Excel / Google Sheets"), tint = Color(0xFF16A34A)) { dialog = "export" }
         }
         Group(tr("App", "Aplikasi")) {
-            SettingsRow(Icons.Rounded.Fingerprint, tr("App lock", "Kunci aplikasi"), tr("Fingerprint or PIN", "Cap jari atau PIN"), tint = ink,
+            SettingsRow(Icons.Rounded.Fingerprint, tr("App lock", "Kunci aplikasi"), tr("Fingerprint or PIN", "Cap jari atau PIN"), tint = Color(0xFF475569),
                 trailing = { StatusPill(if (lockOn) tr("On", "Hidup") else tr("Off", "Mati"), if (lockOn) sem.success else MaterialTheme.colorScheme.onSurfaceVariant) }) { dialog = "lock" }
             Hairline()
-            SettingsRow(Icons.Rounded.SystemUpdate, tr("Updates", "Kemas kini"), tr("Version ${BuildConfig.VERSION_NAME}", "Versi ${BuildConfig.VERSION_NAME}"), tint = ink) { dialog = "updates" }
+            SettingsRow(Icons.Rounded.SystemUpdate, tr("Updates", "Kemas kini"), tr("Version ${BuildConfig.VERSION_NAME}", "Versi ${BuildConfig.VERSION_NAME}"), tint = Color(0xFF0D9488)) { dialog = "updates" }
             Hairline()
-            SettingsRow(Icons.Rounded.Key, tr("Sync", "Segerak"), if (pending > 0) tr("$pending waiting", "$pending menunggu") else tr("All saved", "Semua disimpan"), tint = ink) { dialog = "sync" }
+            SettingsRow(Icons.Rounded.Key, tr("Sync", "Segerak"), if (pending > 0) tr("$pending waiting", "$pending menunggu") else tr("All saved", "Semua disimpan"), tint = Color(0xFF6366F1)) { dialog = "sync" }
         }
         Text("Douitrack ${BuildConfig.VERSION_NAME} · " + tr("OTP / TAC / PIN messages are never stored.", "Mesej OTP / TAC / PIN tidak pernah disimpan."),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

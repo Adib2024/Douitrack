@@ -31,7 +31,12 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
@@ -55,12 +60,12 @@ import androidx.compose.ui.unit.dp
 import my.douitrack.Graph
 import my.douitrack.ui.theme.DouitrackTheme
 
-private enum class Tab(private val en: String, private val bm: String, val icon: ImageVector) {
-    HOME("Home", "Utama", Icons.Rounded.Home),
-    ACTIVITY("Activity", "Aktiviti", Icons.AutoMirrored.Rounded.ReceiptLong),
-    ACCOUNTS("Accounts", "Akaun", Icons.Rounded.AccountBalanceWallet),
-    INSIGHTS("Insights", "Analisis", Icons.Rounded.BarChart),
-    PLAN("Plan", "Rancang", Icons.Rounded.Flag);
+private enum class Tab(private val en: String, private val bm: String, val icon: ImageVector, val idle: ImageVector) {
+    HOME("Home", "Utama", Icons.Rounded.Home, Icons.Outlined.Home),
+    ACTIVITY("Activity", "Aktiviti", Icons.AutoMirrored.Rounded.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
+    ACCOUNTS("Accounts", "Akaun", Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
+    INSIGHTS("Insights", "Analisis", Icons.Rounded.PieChart, Icons.Outlined.PieChart),
+    PLAN("Plan", "Rancang", Icons.Rounded.Flag, Icons.Outlined.Flag);
     val label get() = tr(en, bm)
 }
 
@@ -245,11 +250,11 @@ class MainActivity : FragmentActivity() {
                                 NavigationBarItem(
                                     selected = tab == t,
                                     onClick = { tab = t; if (t == Tab.ACTIVITY) activityFilter = null },
-                                    icon = { Icon(t.icon, contentDescription = t.label) },
+                                    icon = { Icon(if (tab == t) t.icon else t.idle, contentDescription = t.label) },
                                     label = { Text(t.label) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
                                         selectedTextColor = MaterialTheme.colorScheme.onSurface,
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,

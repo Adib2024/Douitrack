@@ -3,7 +3,10 @@ package my.douitrack.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -72,13 +75,21 @@ private fun customVisual(name: String) = Visual(Icons.AutoMirrored.Rounded.Label
 fun categoryVisual(category: String): Visual = categoryVisuals[category] ?: customVisual(category)
 fun lineVisual(line: String): Visual = lineVisuals[line] ?: customVisual(line)
 
-/** Soft tinted circle with a coloured icon — the visual anchor of every list row. */
+/** Rounded square with a soft top-to-bottom gradient and a white glyph — friendly, like iOS / Revolut. */
 @Composable
-fun IconBadge(v: Visual, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun IconBadge(v: Visual, size: Dp = 40.dp, modifier: Modifier = Modifier) = GlyphTile(v.icon, v.color, size, modifier)
+
+@Composable
+fun GlyphTile(icon: ImageVector, color: Color, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(size * 0.32f)
+    val top = lerp(color, Color.White, 0.22f)
+    val bottom = lerp(color, Color.Black, 0.12f)
     Box(
-        modifier.size(size).background(v.color.copy(alpha = 0.10f), CircleShape),
+        modifier.size(size).clip(shape).background(Brush.verticalGradient(listOf(top, bottom))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(v.icon, contentDescription = null, tint = v.color, modifier = Modifier.size(size * 0.5f))
+        // Thin highlight along the top edge gives it a little depth.
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.45f to Color.Transparent)))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.52f))
     }
 }
