@@ -111,13 +111,13 @@ fun reportBlurb(r: MonthReport): String = listOfNotNull(
     r.previous?.takeIf { it > 0 }?.let { p ->
         val d = r.total - p
         when {
-            kotlin.math.abs(d) < 0.5 -> "same as ${monthName(r.month.minusMonths(1))}"
-            d < 0 -> "${rm(-d)} less than ${monthName(r.month.minusMonths(1))}"
-            else -> "${rm(d)} more than ${monthName(r.month.minusMonths(1))}"
+            kotlin.math.abs(d) < 0.5 -> tr("same as ${monthName(r.month.minusMonths(1))}", "sama seperti ${monthName(r.month.minusMonths(1))}")
+            d < 0 -> tr("${rm(-d)} less than ${monthName(r.month.minusMonths(1))}", "${rm(-d)} kurang dari ${monthName(r.month.minusMonths(1))}")
+            else -> tr("${rm(d)} more than ${monthName(r.month.minusMonths(1))}", "${rm(d)} lebih dari ${monthName(r.month.minusMonths(1))}")
         }
     },
-    r.byCategory.firstOrNull()?.let { "${it.first} was most" },
-    r.shops.firstOrNull()?.let { "top shop ${it.name}" },
+    r.byCategory.firstOrNull()?.let { tr("${it.first} was most", "paling banyak ${it.first}") },
+    r.shops.firstOrNull()?.let { tr("top shop ${it.name}", "kedai utama ${it.name}") },
 ).joinToString(" · ")
 
 @Composable
@@ -163,7 +163,7 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
                 Stat(tr("Busiest day", "Hari paling sibuk"), r.busiestDay?.let { rmShort(it.total) } ?: "—", Modifier.weight(1f),
                     r.busiestDay?.let { dayLabel(it.date.toString()) })
                 Stat(if (r.income > 0) tr("Kept", "Baki simpan") else tr("Income", "Pendapatan"), if (r.income > 0) rmShort(r.income - r.total) else "—", Modifier.weight(1f),
-                    if (r.income > 0) "of ${rmShort(r.income)} in" else "none recorded")
+                    if (r.income > 0) tr("of ${rmShort(r.income)} in", "dari ${rmShort(r.income)} masuk") else tr("none recorded", "tiada rekod"))
             }
         }
         if (r.byCategory.isNotEmpty()) {
@@ -205,7 +205,7 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
                             Text("${i + 1}", style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(22.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(m.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${m.visits} visit${if (m.visits == 1) "" else "s"} · ${m.category}", style = MaterialTheme.typography.bodySmall,
+                                Text(countOf(m.visits, "visit", "kali") + " · ${m.category}", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(rm(m.total), style = Money.Small)
@@ -224,7 +224,7 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
                 onClick = {
                     exporting = true
                     scope.launch {
-                        runCatching { shareCsv(ctx, month) }.onFailure { error = "Export failed: ${friendlyError(it as? Exception ?: Exception(it))}" }
+                        runCatching { shareCsv(ctx, month) }.onFailure { error = tr("Export failed", "Eksport gagal") + ": ${friendlyError(it as? Exception ?: Exception(it))}" }
                         exporting = false
                     }
                 },
@@ -234,7 +234,7 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
                 if (exporting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Rounded.TableChart, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Export ${monthName(month)} to spreadsheet")
+                Text(tr("Export ${monthName(month)} to spreadsheet", "Eksport ${monthName(month)} ke spreadsheet"))
             }
         }
     }
@@ -244,11 +244,11 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
 private fun ReportHero(r: MonthReport) {
     val shape = RoundedCornerShape(26.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(Brand.HeroGradient).border(1.dp, Color.White.copy(alpha = 0.08f), shape).padding(24.dp)) {
-        Text((monthLabel(r.month) + if (r.finished) " · wrapped" else " · so far").uppercase(),
+        Text((monthLabel(r.month) + if (r.finished) tr(" · wrapped", " · ringkasan") else tr(" · so far", " · setakat ini")).uppercase(),
             style = MaterialTheme.typography.labelMedium, color = Color(0xFF5EEAD4))
         Spacer(Modifier.height(10.dp))
         Text(rm(r.total), style = Money.Hero, color = Color.White)
-        Text("spent across ${r.payments} payment${if (r.payments == 1) "" else "s"}", style = MaterialTheme.typography.bodyMedium,
+        Text(tr("spent across", "dibelanja dalam") + " " + countOf(r.payments, "payment", "bayaran"), style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.7f))
         val p = r.previous
         if (p != null && p > 0) {
@@ -264,11 +264,11 @@ private fun ReportHero(r: MonthReport) {
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(when {
-                        kotlin.math.abs(d) < 0.5 -> "Same as $prevName"
-                        d < 0 -> "${rm(-d)} less than $prevName ($pct%)"
-                        else -> "${rm(d)} more than $prevName ($pct%)"
+                        kotlin.math.abs(d) < 0.5 -> tr("Same as $prevName", "Sama seperti $prevName")
+                        d < 0 -> tr("${rm(-d)} less than $prevName ($pct%)", "${rm(-d)} kurang dari $prevName ($pct%)")
+                        else -> tr("${rm(d)} more than $prevName ($pct%)", "${rm(d)} lebih dari $prevName ($pct%)")
                     }, style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                    Text("$prevName: ${rm(p)}" + if (!r.finished) " for the whole month" else "",
+                    Text("$prevName: ${rm(p)}" + if (!r.finished) tr(" for the whole month", " sebulan penuh") else "",
                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
                 }
             }
@@ -362,7 +362,7 @@ fun ExportDialog(onDismiss: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { pick = o }.padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = pick == o, onClick = { pick = o })
-                            Text(o?.let { monthLabel(it) + if (it == thisMonth) " (so far)" else "" } ?: "All time",
+                            Text(o?.let { monthLabel(it) + if (it == thisMonth) tr(" (so far)", " (setakat ini)") else "" } ?: tr("All time", "Semua masa"),
                                 style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -387,7 +387,7 @@ fun ExportDialog(onDismiss: () -> Unit) {
 @Composable
 fun ReportEntry(month: YearMonth, onClick: () -> Unit) {
     SurfaceCard(Modifier.padding(top = 10.dp), onClick = onClick) {
-        SettingsRow(Icons.Rounded.Insights, "${monthName(month)} wrapped", "Totals, vs the month before, top shops · export", onClick = onClick)
+        SettingsRow(Icons.Rounded.Insights, tr("${monthName(month)} wrapped", "Ringkasan ${monthName(month)}"), tr("Totals, vs the month before, top shops · export", "Jumlah, banding bulan lepas, kedai utama · eksport"), onClick = onClick)
     }
 }
 

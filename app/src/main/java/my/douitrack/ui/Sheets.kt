@@ -42,6 +42,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -133,15 +135,25 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                 Text(t.signedText, style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.8f),
                     color = if (t.amount < 0 || t.isIncome) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
                 t.original?.let { Text("$it · converted at that day's rate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Text(listOfNotNull(dayLabel(t.date), t.source, t.origin?.takeIf { it != "notif" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                t.note?.let { Spacer(Modifier.height(6.dp)); Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
-                TextButton(onClick = { editing = !editing }) {
-                    Text(if (editing) tr("Hide", "Sembunyi") else tr("Edit details", "Ubah butiran"))
+            }
+            Spacer(Modifier.height(20.dp))
+            SurfaceCard {
+                DetailRow(tr("When", "Bila"), dayLabel(t.date))
+                if (t.source != null) { SheetHairline(); DetailRow(tr("Paid with", "Dibayar dengan"), t.source, logoFor = t.source) }
+                if (t.origin != null && t.origin != "notif") {
+                    SheetHairline()
+                    DetailRow(tr("Added", "Ditambah"), when (t.origin) {
+                        "manual" -> tr("By you", "Oleh anda"); "ocr" -> tr("From a receipt", "Dari resit"); else -> t.origin
+                    })
                 }
+                t.note?.let { SheetHairline(); DetailRow(tr("Note", "Nota"), it) }
+                SheetHairline()
+                Text(if (editing) tr("Done editing", "Siap ubah") else tr("Edit name, amount, date or note", "Ubah nama, jumlah, tarikh atau nota"),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { editing = !editing }.padding(horizontal = 16.dp, vertical = 14.dp))
             }
             AnimatedVisibility(editing) {
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!t.isInstalment && !t.isSplit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr("Name", "Nama")) }, singleLine = true, modifier = Modifier.weight(1.6f))
                         OutlinedTextField(amountText, { v -> amountText = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text("RM") },
@@ -172,53 +184,56 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                     dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Cancel", "Batal")) } },
                 ) { DatePicker(picker) }
             }
-            Spacer(Modifier.height(20.dp))
-            Text(tr("Category", "Kategori"), style = MaterialTheme.typography.titleSmall)
+            SectionHeader(tr("Category", "Kategori"))
             Text(when { cat == Categories.INCOME -> tr("Money in — counts as income", "Wang masuk — dikira pendapatan"); line != null -> tr("Counts toward $line", "Dikira dalam $line"); else -> tr("Tracked, not in budget", "Dijejak, luar bajet") },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             CategoryGrid(cat) { cat = it }
             if (!t.isIncome) {
-                Text(tr("Paid with", "Dibayar dengan"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                SectionHeader(tr("Paid with", "Dibayar dengan"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     paidWithOptions(t.source).forEach { m -> FilterChip(selected = paidWith == m, onClick = { paidWith = m }, label = { Text(m) }) }
                 }
             }
             if (t.merchant != null) {
-                Row(Modifier.fillMaxWidth().clickable { always = !always }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = always, onCheckedChange = { always = it })
-                    Column {
+                Spacer(Modifier.height(16.dp))
+                SurfaceCard(onClick = { always = !always }) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text(if (t.category == Categories.UNVERIFIED) tr("Remember this person", "Ingat orang ini") else tr("Remember this shop", "Ingat kedai ini"), style = MaterialTheme.typography.bodyMedium)
                         Text(tr("Next time “${t.merchant}” goes to $cat automatically", "Lain kali “${t.merchant}” terus masuk $cat"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = always, onCheckedChange = { always = it })
+                } }
             }
-            if (t.raw != null) {
-                TextButton(onClick = { showRaw = !showRaw }) {
-                    Icon(Icons.AutoMirrored.Rounded.Notes, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(if (showRaw) "Hide original notification" else "Show original notification")
-                }
-                AnimatedVisibility(showRaw) {
-                    Text(t.raw, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small).padding(12.dp))
-                }
-            }
-            // Extra actions: instalments, track as item
-            if (!t.isIncome && t.amount > 0) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (t.isInstalment && onOpenPlan != null) OutlinedButton(onClick = { onOpenPlan(t.planId!!); onDismiss() }) {
-                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Part ${t.part} of ${t.parts}", "Ansuran ${t.part}/${t.parts}"))
-                } else if (!t.isInstalment) OutlinedButton(onClick = { splitting = true }) {
-                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Pay in instalments", "Bayar ansuran"))
-                }
-                if (!t.isInstalment && !t.isSplit) OutlinedButton(onClick = { splitBill = true }) {
-                    Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Split bill", "Kongsi bil"))
-                }
-                if (onTrackItem != null) OutlinedButton(onClick = { onTrackItem(t); onDismiss() }) {
-                    Icon(Icons.Rounded.Inventory2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Track as item", "Jejak sebagai barang"))
+            val canPlan = !t.isIncome && t.amount > 0
+            if (canPlan || t.raw != null) {
+                SectionHeader(tr("More", "Lagi"))
+                SurfaceCard {
+                    val rows = mutableListOf<@Composable () -> Unit>()
+                    if (canPlan && t.isInstalment && onOpenPlan != null) rows += { SettingsRow(Icons.Rounded.CalendarMonth,
+                        tr("Part ${t.part} of ${t.parts}", "Ansuran ${t.part}/${t.parts}"), tr("See the whole plan", "Lihat pelan penuh"),
+                        tint = androidx.compose.ui.graphics.Color(0xFF7C3AED), onClick = { onOpenPlan(t.planId!!); onDismiss() }) }
+                    else if (canPlan && !t.isInstalment) rows += { SettingsRow(Icons.Rounded.CalendarMonth, tr("Pay in instalments", "Bayar ansuran"),
+                        tr("Spread it over a few months", "Bahagi kepada beberapa bulan"), tint = androidx.compose.ui.graphics.Color(0xFF7C3AED), onClick = { splitting = true }) }
+                    if (canPlan && !t.isInstalment && !t.isSplit) rows += { SettingsRow(Icons.Rounded.Groups, tr("Split bill", "Kongsi bil"),
+                        tr("Only your share counts", "Hanya bahagian anda dikira"), tint = androidx.compose.ui.graphics.Color(0xFF0284C7), onClick = { splitBill = true }) }
+                    if (canPlan && onTrackItem != null) rows += { SettingsRow(Icons.Rounded.Inventory2, tr("Track as item", "Jejak sebagai barang"),
+                        tr("See its cost per day", "Lihat kos sehari"), tint = androidx.compose.ui.graphics.Color(0xFFD97706), onClick = { onTrackItem(t); onDismiss() }) }
+                    if (t.raw != null) rows += {
+                        SettingsRow(Icons.AutoMirrored.Rounded.Notes, if (showRaw) tr("Hide original notification", "Sembunyi notifikasi asal")
+                            else tr("Original notification", "Notifikasi asal"), tint = androidx.compose.ui.graphics.Color(0xFF64748B), onClick = { showRaw = !showRaw })
+                        AnimatedVisibility(showRaw) {
+                            Text(t.raw, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small).padding(12.dp))
+                        }
+                    }
+                    rows.forEachIndexed { k, r -> r(); if (k < rows.lastIndex) HorizontalDivider(Modifier.padding(start = 64.dp), color = LocalSemantic.current.hairline) }
                 }
             }
             err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     enabled = !busy,
@@ -237,9 +252,10 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                         }
                     },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.height(52.dp),
                 ) {
-                    Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(if (confirmDelete) tr("Confirm", "Sahkan") else tr("Delete", "Padam"))
+                    Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp))
+                    if (confirmDelete) { Spacer(Modifier.width(6.dp)); Text(tr("Delete?", "Padam?")) }
                 }
                 Button(
                     enabled = !busy && newAmount != null && (cat != t.category || always || paidWith != t.source || nameChanged || amountChanged || dateChanged || noteChanged),
@@ -268,8 +284,8 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                             busy = false
                         }
                     },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) { Text(if (busy) tr("Saving…", "Menyimpan…") else tr("Save", "Simpan")) }
+                    modifier = Modifier.weight(1f).height(52.dp),
+                ) { Text(if (busy) tr("Saving…", "Menyimpan…") else tr("Save changes", "Simpan perubahan")) }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -387,3 +403,25 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
 
 /** Grow the amount field with its content so "RM" stays snug against the number. */
 private fun IntrinsicWidth(text: String) = (maxOf(text.length, 4) * 24 + 8).dp
+
+/** Label on the left, value on the right — the payment sheet's details card. */
+@Composable
+private fun DetailRow(label: String, value: String, logoFor: String? = null) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp).weight(1f))
+        if (logoFor != null) {
+            val logo = remember(logoFor) { SourceIcons.icon(ctx, logoFor) }
+            if (logo != null) {
+                androidx.compose.foundation.Image(logo, null, Modifier.size(18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, maxLines = 3,
+            modifier = Modifier.weight(2f, fill = false))
+    }
+}
+
+@Composable
+private fun SheetHairline() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = LocalSemantic.current.hairline)

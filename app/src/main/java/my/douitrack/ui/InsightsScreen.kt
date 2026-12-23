@@ -2,6 +2,7 @@ package my.douitrack.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -154,67 +155,78 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
 @Composable
 private fun Headline(d: InsightsData) {
     val sem = LocalSemantic.current
+    val current = d.month == YearMonth.from(today())
+    val s = AppModel.summary.collectAsState().value
+    val inc = s?.income?.takeIf { it > 0 && current }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
+    val white = androidx.compose.ui.graphics.Color.White
+    val teal = androidx.compose.ui.graphics.Color(0xFF5EEAD4)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // vs last month — delta colour = direction × "less is good"
-        SurfaceCard {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (d.month == YearMonth.from(today())) tr("Spent so far", "Dibelanja setakat ini") else "Spent in ${monthLabel(d.month)}",
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(rm(d.total), style = Money.Large)
-                    val last = d.lastMonthSamePoint
-                    if (last != null && last > 0) {
-                        val diff = d.total - last
-                        val (icon, tint, word) = when {
-                            kotlin.math.abs(diff) < 0.5 -> Triple(Icons.AutoMirrored.Rounded.TrendingFlat, MaterialTheme.colorScheme.onSurfaceVariant, tr("Same as", "Sama seperti"))
-                            diff < 0 -> Triple(Icons.AutoMirrored.Rounded.TrendingDown, sem.success, "${rm(-diff)} less than")
-                            else -> Triple(Icons.AutoMirrored.Rounded.TrendingUp, MaterialTheme.colorScheme.error, "${rm(diff)} more than")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("$word this point last month", style = MaterialTheme.typography.bodySmall)
-                        }
-                    } else {
-                        Text(tr("Comparison with last month starts next month", "Perbandingan dengan bulan lepas bermula bulan depan"), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                    }
+        Column(Modifier.fillMaxWidth().clip(shape).background(my.douitrack.ui.theme.Brand.HeroGradient)
+            .border(1.dp, white.copy(alpha = 0.08f), shape).padding(22.dp)) {
+            Text((if (current) tr("Spent so far", "Dibelanja setakat ini") else tr("Spent in", "Dibelanja pada") + " " + monthLabel(d.month)).uppercase(),
+                style = MaterialTheme.typography.labelMedium, color = teal)
+            Spacer(Modifier.height(8.dp))
+            Text(rm(d.total), style = Money.Hero, color = white)
+            val last = d.lastMonthSamePoint
+            Spacer(Modifier.height(10.dp))
+            if (last != null && last > 0) {
+                val diff = d.total - last
+                val (icon, tint, text) = when {
+                    kotlin.math.abs(diff) < 0.5 -> Triple(Icons.AutoMirrored.Rounded.TrendingFlat, white.copy(alpha = 0.8f),
+                        tr("Same as this point last month", "Sama seperti bulan lepas"))
+                    diff < 0 -> Triple(Icons.AutoMirrored.Rounded.TrendingDown, teal,
+                        tr("${rm(-diff)} less than this point last month", "${rm(-diff)} kurang berbanding bulan lepas"))
+                    else -> Triple(Icons.AutoMirrored.Rounded.TrendingUp, androidx.compose.ui.graphics.Color(0xFFF87171),
+                        tr("${rm(diff)} more than this point last month", "${rm(diff)} lebih berbanding bulan lepas"))
                 }
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clip(CircleShape).background(white.copy(alpha = 0.08f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text, style = MaterialTheme.typography.labelMedium, color = white.copy(alpha = 0.9f))
+                }
+            } else {
+                Text(tr("Comparison with last month starts next month", "Perbandingan dengan bulan lepas bermula bulan depan"),
+                    style = MaterialTheme.typography.bodySmall, color = white.copy(alpha = 0.65f))
             }
-        }
-        val s = AppModel.summary.collectAsState().value
-        val inc = s?.income
-        if (inc != null && inc > 0 && d.month == YearMonth.from(today())) {
-            val saved = inc - d.total
-            SurfaceCard {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (inc != null) {
+                val saved = inc - d.total
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.12f)))
+                Spacer(Modifier.height(14.dp))
+                Row {
                     Column(Modifier.weight(1f)) {
-                        Text(if (s.incomeTotal > 0) tr("Income this month", "Pendapatan bulan ini") else tr("Expected income", "Jangkaan pendapatan"), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(rm(inc), style = Money.Medium)
+                        Text(if (s.incomeTotal > 0) tr("Income", "Pendapatan") else tr("Expected income", "Jangkaan pendapatan"),
+                            style = MaterialTheme.typography.labelMedium, color = white.copy(alpha = 0.65f))
+                        Text(rm(inc), style = Money.Medium, color = white)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(if (saved >= 0) tr("Saved so far", "Simpanan setakat ini") else tr("Over income", "Melebihi pendapatan"), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(rm(kotlin.math.abs(saved)), style = Money.Medium, color = if (saved >= 0) sem.success else MaterialTheme.colorScheme.error)
-                        if (saved >= 0) Text("${(saved / inc * 100).toInt()}% of income", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (saved >= 0) tr("Left over · ${(saved / inc * 100).toInt()}%", "Baki · ${(saved / inc * 100).toInt()}%")
+                            else tr("Over income", "Melebihi pendapatan"), style = MaterialTheme.typography.labelMedium, color = white.copy(alpha = 0.65f))
+                        Text(rm(kotlin.math.abs(saved)), style = Money.Medium, color = if (saved >= 0) teal else androidx.compose.ui.graphics.Color(0xFFF87171))
                     }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MiniStat(tr("Daily average", "Purata harian"), rm(d.average), "budget ${rm(d.dailyBudget)}", Modifier.weight(1f))
-            MiniStat(tr("Highest day", "Hari tertinggi"), d.highest?.let { rm(it.total) } ?: "—", d.highest?.let { dayLabel(it.date.toString()) } ?: "no spending yet", Modifier.weight(1f))
-            MiniStat(tr("Under budget", "Bawah bajet"), if (d.month == YearMonth.from(today())) "${d.streakUnder} day${if (d.streakUnder == 1) "" else "s"}" else "—",
-                if (d.month == YearMonth.from(today())) "in a row" else "this month", Modifier.weight(1f))
+        // Three small figures in one card, split by hairlines.
+        SurfaceCard {
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                MiniStat(tr("Daily average", "Purata harian"), rm(d.average), tr("budget ${rm(d.dailyBudget)}", "bajet ${rm(d.dailyBudget)}"), Modifier.weight(1f))
+                Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(sem.hairline))
+                MiniStat(tr("Highest day", "Hari tertinggi"), d.highest?.let { rm(it.total) } ?: "—",
+                    d.highest?.let { dayLabel(it.date.toString()) } ?: tr("no spending yet", "belum ada belanja"), Modifier.weight(1f))
+                Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(sem.hairline))
+                MiniStat(tr("Under budget", "Bawah bajet"), if (current) countOf(d.streakUnder, "day", "hari") else "—",
+                    if (current) tr("in a row", "berturut-turut") else tr("this month", "bulan ini"), Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
 private fun MiniStat(label: String, value: String, sub: String, modifier: Modifier) {
-    Column(modifier.clip(MaterialTheme.shapes.large).background(LocalSemantic.current.card).padding(horizontal = 12.dp, vertical = 12.dp)) {
+    Column(modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Spacer(Modifier.height(4.dp))
         Text(value, style = Money.Medium, maxLines = 1)
@@ -229,17 +241,17 @@ private fun DayCard(day: DayStat, dailyBudget: Double, onOpenTxn: (TxnRow) -> Un
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(dayLabel(day.date.toString()), style = MaterialTheme.typography.titleSmall)
-                Text("${day.txns.size} transaction${if (day.txns.size == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(countOf(day.txns.size, "payment", "bayaran"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(rm(day.total), style = Money.Medium)
                 val left = dailyBudget - day.total
-                Text(if (left >= 0) "${rm(left)} under" else "${rm(-left)} over",
+                Text(if (left >= 0) tr("${rm(left)} under", "${rm(left)} bawah bajet") else tr("${rm(-left)} over", "${rm(-left)} lebih bajet"),
                     style = MaterialTheme.typography.labelSmall, color = if (left >= 0) sem.success else MaterialTheme.colorScheme.error)
             }
         }
         if (day.txns.isNotEmpty()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = LocalSemantic.current.hairline)
             day.txns.forEach { t -> TxnListItem(t, onClick = { onOpenTxn(t) }) }
         }
     }
@@ -253,7 +265,7 @@ private fun WhereItWent(d: InsightsData) {
     }
     val total = d.byCategory.sumOf { it.second }
     val max = d.byCategory.first().second
-    val shown = if (d.byCategory.size > 6) d.byCategory.take(5) + ("Other" to d.byCategory.drop(5).sumOf { it.second }) else d.byCategory
+    val shown = if (d.byCategory.size > 6) d.byCategory.take(5) + (tr("Other", "Lain-lain") to d.byCategory.drop(5).sumOf { it.second }) else d.byCategory
     shown.forEachIndexed { i, (cat, amt) ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(categoryVisual(cat), size = 36.dp)
@@ -270,7 +282,7 @@ private fun WhereItWent(d: InsightsData) {
                 }
             }
         }
-        if (i < shown.lastIndex) HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        if (i < shown.lastIndex) HorizontalDivider(Modifier.padding(start = 64.dp), color = LocalSemantic.current.hairline)
     }
 }
 
@@ -283,11 +295,11 @@ private fun TopMerchants(d: InsightsData) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(m.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${m.visits} visit${if (m.visits == 1) "" else "s"} · ${m.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(countOf(m.visits, "visit", "kali") + " · ${m.category}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(rm(m.total), style = Money.Small)
         }
-        if (i < d.merchants.lastIndex) HorizontalDivider(Modifier.padding(start = 84.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        if (i < d.merchants.lastIndex) HorizontalDivider(Modifier.padding(start = 84.dp), color = LocalSemantic.current.hairline)
     }
 }
 

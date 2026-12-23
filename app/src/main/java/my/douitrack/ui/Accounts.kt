@@ -28,6 +28,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -85,7 +89,7 @@ data class Account(
     val sources: List<String>, val cardLimit: Double?, val dueDay: Int?,
 ) {
     val isCard get() = kind == "card"
-    val kindLabel get() = when (kind) { "bank" -> "Bank"; "ewallet" -> "E-wallet"; "card" -> "Credit card"; else -> "Cash" }
+    val kindLabel get() = when (kind) { "bank" -> "Bank"; "ewallet" -> tr("E-wallet", "E-dompet"); "card" -> tr("Credit card", "Kad kredit"); else -> tr("Cash", "Tunai") }
     /** Next payment due date for a card. */
     val nextDue get() = dueDay?.let { d ->
         val t = today()
@@ -144,20 +148,37 @@ private const val CARD_H = 196
 fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
     val sem = LocalSemantic.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Stacked (amount, then have / owe) so big numbers fit on 360dp phones.
-        SurfaceCard {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Text(tr("Net worth", "Nilai bersih"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(money(data.net), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f), maxLines = 1)
-                FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("You have ${moneyShort(data.assets)}", style = Money.Small, color = sem.success)
-                    Text("You owe ${moneyShort(data.debt)}", style = Money.Small, color = MaterialTheme.colorScheme.error)
+        // Ink hero: net worth, then what you have and what you owe side by side.
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
+        Column(Modifier.fillMaxWidth().clip(shape).background(my.douitrack.ui.theme.Brand.HeroGradient)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape).padding(22.dp)) {
+            Text(tr("Net worth", "Nilai bersih").uppercase(), style = MaterialTheme.typography.labelMedium, color = Color(0xFF5EEAD4))
+            Spacer(Modifier.height(8.dp))
+            Text(money(data.net), style = Money.Hero.copy(fontSize = Money.Hero.fontSize * 0.85f), color = Color.White, maxLines = 1)
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+            Spacer(Modifier.height(14.dp))
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("You have", "Anda ada"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.65f))
+                    Text(moneyShort(data.assets), style = Money.Medium, color = Color(0xFF5EEAD4))
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(tr("You owe", "Hutang"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.65f))
+                    Text(moneyShort(data.debt), style = Money.Medium, color = if (data.debt > 0.004) Color(0xFFF87171) else Color.White)
                 }
             }
         }
         if (data.accounts.isEmpty()) return@Column
-        Text("YOUR CARDS · TAP ONE TO OPEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionHeader(tr("Your cards", "Kad anda"))
         CardStack(data.accounts, onEdit)
+        SectionHeader(tr("All accounts", "Semua akaun"))
+        SurfaceCard {
+            data.accounts.forEachIndexed { i, a ->
+                AccountRow(a) { onEdit(a) }
+                if (i < data.accounts.lastIndex) androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 64.dp), color = sem.hairline)
+            }
+        }
         Text(tr("Balances update from the payments Douitrack sees. Tap the front card to correct a balance, or swipe it down to put it back.", "Baki dikemas kini daripada bayaran yang Douitrack nampak. Ketik kad depan untuk betulkan baki, atau leret ke bawah untuk simpan semula."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -387,4 +408,26 @@ fun AccountsScreen(contentPadding: androidx.compose.foundation.layout.PaddingVal
         )
     }
     if (adding || edit != null) AccountSheet(edit, onDismiss = { adding = false; edit = null }, onSaved = { reload++ })
+}
+
+/** One account in the list: brand-coloured tile, name, type (and due date for cards), balance. */
+@Composable
+private fun AccountRow(a: Account, onClick: () -> Unit) {
+    val icon = when (a.kind) {
+        "card" -> Icons.Rounded.CreditCard; "ewallet" -> Icons.Rounded.AccountBalanceWallet
+        "cash" -> Icons.Rounded.Payments; else -> Icons.Rounded.AccountBalance
+    }
+    val tint = when (a.kind) { "card" -> Color(0xFF7C3AED); "ewallet" -> Color(0xFF0284C7); "cash" -> Color(0xFF16A34A); else -> Color(0xFF0F766E) }
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphTile(icon, tint, size = 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(a.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val sub = listOfNotNull(a.kindLabel, a.nextDue?.let { tr("due", "matang") + " " + it.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Lang.locale)) })
+            Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val owe = a.isCard && a.current > 0.004
+        Text(if (a.isCard) money(-a.current) else money(a.current), style = Money.Small,
+            color = if (owe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    }
 }
