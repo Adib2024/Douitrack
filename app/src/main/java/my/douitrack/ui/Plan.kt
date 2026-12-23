@@ -195,7 +195,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Column(Modifier.padding(top = 20.dp)) {
-                        Text("Plan", style = MaterialTheme.typography.headlineMedium)
+                        Text(tr("Plan", "Rancang"), style = MaterialTheme.typography.headlineMedium)
                         Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(0 to "Goals", 1 to "Items", 3 to "Split").forEach { (i, l) ->
                                 FilterChip(selected = section == i, onClick = { section = i }, label = { Text(l) })
@@ -208,9 +208,9 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                     val a = accounts
                     if (a == null) item { if (err == null) SurfaceCard { SkeletonRows(3) } }
                     else if (a.accounts.isEmpty()) item {
-                        EmptyState(Icons.Rounded.AccountBalance, "All your money in one place",
+                        EmptyState(Icons.Rounded.AccountBalance, tr("All your money in one place", "Semua duit anda di satu tempat"),
                             "Add your bank, e-wallets and cards with today's balance. Douitrack keeps them up to date from your payments and shows your net worth.",
-                            action = "Add account", onAction = { newAccount = true })
+                            action = tr("Add account", "Tambah akaun"), onAction = { newAccount = true })
                     } else item { AccountsSection(a, onEdit = { editAccount = it }) }
                     return@LazyColumn
                 }
@@ -229,9 +229,9 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                 if (!showItems) {
                     val goals = d.first
                     if (goals.isEmpty()) item {
-                        EmptyState(Icons.Rounded.Flag, "Save toward something real",
-                            "A goal shows how far you are and how much to put aside each month. MAE Tabung top-ups can count automatically.",
-                            action = "New goal", onAction = { newGoal = true })
+                        EmptyState(Icons.Rounded.Flag, tr("Save toward something real", "Simpan untuk sesuatu"),
+                            tr("A goal shows how far you are and how much to put aside each month. MAE Tabung top-ups can count automatically.", "Matlamat tunjuk sejauh mana anda dan berapa perlu simpan setiap bulan. Tambahan MAE Tabung boleh dikira automatik."),
+                            action = tr("New goal", "Matlamat baru"), onAction = { newGoal = true })
                     } else {
                         item { GoalsHero(goals) }
                         items(goals, key = { it.id }) { g -> GoalCard(g, onClick = { editGoal = g }, onAdd = { addTo = g }) }
@@ -241,7 +241,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
                     if (itemsList.isEmpty()) item {
                         EmptyState(Icons.Rounded.Inventory2, "What do your things really cost?",
                             "Add something you bought — a phone, a laptop, shoes — and watch its cost per day shrink the longer you use it.",
-                            action = "New item", onAction = { newItemBlank = true })
+                            action = tr("New item", "Barang baru"), onAction = { newItemBlank = true })
                     } else {
                         item { ItemsHero(itemsList) }
                         item {
@@ -262,7 +262,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
         }
         if (section != 3) ExtendedFloatingActionButton(
             onClick = { when (section) { 1 -> newItemBlank = true; 2 -> newAccount = true; else -> newGoal = true } },
-            icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(when (section) { 1 -> "New item"; 2 -> "Add account"; else -> "New goal" }) },
+            icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(when (section) { 1 -> tr("New item", "Barang baru"); 2 -> tr("Add account", "Tambah akaun"); else -> tr("New goal", "Matlamat baru") }) },
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
@@ -280,7 +280,7 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
 private fun GoalsHero(goals: List<Goal>) {
     val saved = goals.sumOf { it.total }; val target = goals.sumOf { it.target }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.HeroGradient).padding(20.dp)) {
-        Text("Saved toward goals", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+        Text(tr("Saved toward goals", "Disimpan untuk matlamat"), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
         Text(rmShort(saved), style = Money.Hero.copy(fontSize = Money.Hero.fontSize * 0.8f), color = Color.White)
         Text("of ${rmShort(target)} · ${(saved / target * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), style = Money.Small)
         Spacer(Modifier.height(12.dp))
@@ -302,16 +302,16 @@ private fun GoalCard(g: Goal, onClick: () -> Unit, onAdd: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(g.name, style = MaterialTheme.typography.titleMedium)
                     val sub = when {
-                        g.autoTabung -> "Auto · MAE Tabung top-ups count"
-                        g.targetDate != null -> "By ${LocalDate.parse(g.targetDate).format(monthYear)}"
-                        else -> "No date"
+                        g.autoTabung -> tr("Auto · MAE Tabung top-ups count", "Auto · tambahan MAE Tabung dikira")
+                        g.targetDate != null -> tr("By", "Sebelum") + " ${LocalDate.parse(g.targetDate).format(monthYear)}"
+                        else -> tr("No date", "Tiada tarikh")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (g.autoTabung) { Icon(Icons.Rounded.Autorenew, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(4.dp)) }
                         Text(sub, style = MaterialTheme.typography.bodySmall, color = if (g.autoTabung) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text(if (reached) "Done!" else "${(g.fraction * 100).toInt()}%", style = Money.Medium,
+                Text(if (reached) tr("Done!", "Siap!") else "${(g.fraction * 100).toInt()}%", style = Money.Medium,
                     color = if (reached) LocalSemantic.current.success else MaterialTheme.colorScheme.onSurface)
             }
             BudgetBar(g.fraction, progress = true, tint = v.color)
@@ -332,7 +332,7 @@ private fun GoalCard(g: Goal, onClick: () -> Unit, onAdd: () -> Unit) {
 private fun ItemsHero(items: List<Item>) {
     SurfaceCard {
         Column(Modifier.padding(18.dp)) {
-            Text("What your things cost you now", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("What your things cost you now", "Kos barang anda sekarang"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(rm(items.sumOf { it.perDay }), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.75f))
                 Text("  a day", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
@@ -394,7 +394,7 @@ private fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -
     var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.weight(1f)) { Text(value?.let { "$label: ${it.format(niceDate)}" } ?: "$label: none") }
-        if (allowNone && value != null) TextButton(onClick = { onChange(null) }) { Text("Clear") }
+        if (allowNone && value != null) TextButton(onClick = { onChange(null) }) { Text(tr("Clear", "Padam")) }
     }
     if (open) {
         val st = rememberDatePickerState(initialSelectedDateMillis = (value ?: today()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
@@ -403,7 +403,7 @@ private fun DateField(label: String, value: LocalDate?, onChange: (LocalDate?) -
             confirmButton = { TextButton(onClick = {
                 st.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; open = false
             }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(tr("Cancel", "Batal")) } },
         ) { DatePicker(st) }
     }
 }
@@ -428,20 +428,20 @@ private fun GoalSheet(g: Goal?, onDismiss: () -> Unit, onSaved: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (g == null) "New goal" else "Edit goal", style = MaterialTheme.typography.titleLarge)
+            Text(if (g == null) tr("New goal", "Matlamat baru") else tr("Edit goal", "Ubah matlamat"), style = MaterialTheme.typography.titleLarge)
             IconPicker(icon) { icon = it }
-            OutlinedTextField(name, { name = it.take(60) }, label = { Text("Goal") }, placeholder = { Text("e.g. Japan trip") }, singleLine = true,
+            OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr("Goal", "Matlamat")) }, placeholder = { Text("e.g. Japan trip") }, singleLine = true,
                 shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(target, { target = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Target") }, prefix = { Text("RM ") },
+                OutlinedTextField(target, { target = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(tr("Target", "Sasaran")) }, prefix = { Text("RM ") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f))
-                OutlinedTextField(saved, { saved = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Already saved") }, prefix = { Text("RM ") },
+                OutlinedTextField(saved, { saved = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(tr("Already saved", "Sudah disimpan")) }, prefix = { Text("RM ") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f))
             }
-            DateField("Target date", date, { date = it }, allowNone = true)
+            DateField(tr("Target date", "Tarikh sasaran"), date, { date = it }, allowNone = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Count MAE Tabung top-ups", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Count MAE Tabung top-ups", "Kira tambahan MAE Tabung"), style = MaterialTheme.typography.bodyLarge)
                     Text("Spare-change boosts and Tabung top-ups add to this goal automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = auto, onCheckedChange = { auto = it })
@@ -453,7 +453,7 @@ private fun GoalSheet(g: Goal?, onDismiss: () -> Unit, onSaved: () -> Unit) {
                     scope.launch {
                         try { Graph.api.planOp(JSONObject().put("kind", "goal").put("op", "delete").put("id", g.id)); onSaved(); close() } catch (e: Exception) { err = friendlyError(e) }
                     }
-                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) "Confirm delete" else "Delete", color = MaterialTheme.colorScheme.error) }
+                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) tr("Confirm delete", "Sahkan padam") else tr("Delete", "Padam"), color = MaterialTheme.colorScheme.error) }
                 Button(
                     enabled = name.isNotBlank() && (money(target) ?: 0.0) > 0,
                     onClick = {
@@ -469,7 +469,7 @@ private fun GoalSheet(g: Goal?, onDismiss: () -> Unit, onSaved: () -> Unit) {
                         }
                     },
                     modifier = Modifier.weight(1f).height(50.dp),
-                ) { Text("Save goal") }
+                ) { Text(tr("Save goal", "Simpan matlamat")) }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -497,8 +497,8 @@ private fun AddMoneyDialog(g: Goal, onDismiss: () -> Unit, onSaved: () -> Unit) 
                 try { Graph.api.planOp(JSONObject().put("kind", "goal").put("op", "add").put("id", g.id).put("amount", money(amount))); onSaved(); onDismiss() }
                 catch (e: Exception) { err = friendlyError(e) }
             }
-        }) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        }) { Text(tr("Add", "Tambah")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "Batal")) } },
     )
 }
 
@@ -517,13 +517,13 @@ private fun ItemSheet(item: Item?, from: TxnRow?, onDismiss: () -> Unit, onSaved
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (item == null) "New item" else "Edit item", style = MaterialTheme.typography.titleLarge)
+            Text(if (item == null) tr("New item", "Barang baru") else tr("Edit item", "Ubah barang"), style = MaterialTheme.typography.titleLarge)
             IconPicker(icon) { icon = it }
-            OutlinedTextField(name, { name = it.take(60) }, label = { Text("Item") }, placeholder = { Text("e.g. Phone") }, singleLine = true,
+            OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr("Item", "Barang")) }, placeholder = { Text("e.g. Phone") }, singleLine = true,
                 shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(price, { price = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Price") }, prefix = { Text("RM ") },
+            OutlinedTextField(price, { price = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(tr("Price", "Harga")) }, prefix = { Text("RM ") },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
-            DateField("Bought", date, { if (it != null) date = it }, allowNone = false)
+            DateField(tr("Bought", "Dibeli"), date, { if (it != null) date = it }, allowNone = false)
             money(price)?.takeIf { it > 0 }?.let { p ->
                 val days = (ChronoUnit.DAYS.between(date, today()) + 1).coerceAtLeast(1)
                 Text("Costs you ${rm(p / days)} a day so far · ${rm(p / (days + 365))} a day after one more year",
@@ -536,7 +536,7 @@ private fun ItemSheet(item: Item?, from: TxnRow?, onDismiss: () -> Unit, onSaved
                     scope.launch {
                         try { Graph.api.planOp(JSONObject().put("kind", "item").put("op", "delete").put("id", item.id)); onSaved(); close() } catch (e: Exception) { err = friendlyError(e) }
                     }
-                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) "Confirm delete" else "Delete", color = MaterialTheme.colorScheme.error) }
+                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) tr("Confirm delete", "Sahkan padam") else tr("Delete", "Padam"), color = MaterialTheme.colorScheme.error) }
                 Button(
                     enabled = name.isNotBlank() && money(price) != null && !date.isAfter(today()),
                     onClick = {
@@ -551,7 +551,7 @@ private fun ItemSheet(item: Item?, from: TxnRow?, onDismiss: () -> Unit, onSaved
                         }
                     },
                     modifier = Modifier.weight(1f).height(50.dp),
-                ) { Text("Save item") }
+                ) { Text(tr("Save item", "Simpan barang")) }
             }
             Spacer(Modifier.height(12.dp))
         }

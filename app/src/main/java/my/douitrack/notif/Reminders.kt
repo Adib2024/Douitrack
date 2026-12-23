@@ -26,6 +26,7 @@ object Reminders {
     private const val ID_INSTALMENT = 1004
     private const val ID_WEEKLY = 1005
     private const val ID_MONTHLY = 1006
+    private const val ID_STALE = 1007
     const val EXTRA_MONTH = "month"          // "2026-11" for the report
 
     fun ensureChannel(ctx: Context) {
@@ -133,6 +134,25 @@ object Reminders {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         NotificationManagerCompat.from(ctx).notify(ID_MONTHLY, NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_douitrack).setContentTitle(title).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
+    }
+
+    /** Nothing read from any payment app for a long time: probably Android stopped us. */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun trackingStopped(ctx: Context, since: String) {
+        if (!canPost(ctx)) return
+        ensureChannel(ctx)
+        val pi = PendingIntent.getActivity(
+            ctx, ID_STALE,
+            Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN, "home").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val bm = my.douitrack.Graph.prefs.language == "ms"
+        val title = if (bm) "Douitrack mungkin dah berhenti menjejak" else "Douitrack may have stopped tracking"
+        val text = if (bm) "Tiada notifikasi bayaran dibaca sejak $since. Ketik untuk semak, dan tambah bayaran yang tertinggal."
+            else "No payment alerts read since $since. Tap to check, and add anything you paid."
+        NotificationManagerCompat.from(ctx).notify(ID_STALE, NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_douitrack).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
     }

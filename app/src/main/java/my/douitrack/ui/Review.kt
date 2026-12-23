@@ -82,13 +82,13 @@ fun ReviewScreen(contentPadding: PaddingValues, onBack: () -> Unit, onOpenTxn: (
     val checks = rows?.let { checksFor(it, reviewed) }
 
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
-        SubScreenHeader("Check these", onBack)
+        SubScreenHeader(tr("Check these", "Semak ini"), onBack)
         when {
             checks == null -> SurfaceCard(Modifier.padding(16.dp)) { SkeletonRows(4) }
-            checks.isEmpty() -> EmptyState(Icons.Rounded.TaskAlt, "All good", "Nothing looks off in this month or last month.")
+            checks.isEmpty() -> EmptyState(Icons.Rounded.TaskAlt, tr("All good", "Semua okey"), tr("Nothing looks off in this month or last month.", "Tiada yang pelik bulan ini atau bulan lepas."))
             else -> LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
-                    Text("Tap a payment to fix it, or mark it as right. Nothing changes until you do.",
+                    Text(tr("Tap a payment to fix it, or mark it as right. Nothing changes until you do.", "Ketik bayaran untuk betulkan, atau tanda betul. Tiada yang berubah sehingga anda buat."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(checks, key = { it.row.id }) { c ->
@@ -96,7 +96,7 @@ fun ReviewScreen(contentPadding: PaddingValues, onBack: () -> Unit, onOpenTxn: (
                         TxnListItem(c.row, onClick = { onOpenTxn(c.row) }, showDate = true)
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(c.reason, style = MaterialTheme.typography.bodySmall, color = LocalSemantic.current.warning, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { Graph.prefs.markReviewed(c.row.id); reviewed = Graph.prefs.reviewedIds }) { Text("Looks right") }
+                            TextButton(onClick = { Graph.prefs.markReviewed(c.row.id); reviewed = Graph.prefs.reviewedIds }) { Text(tr("Looks right", "Nampak betul")) }
                         }
                     }
                 }

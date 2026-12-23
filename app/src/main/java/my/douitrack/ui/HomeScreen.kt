@@ -65,6 +65,7 @@ fun HomeScreen(
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     onOpenSettings: () -> Unit = {},
     onOpenReview: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val checks = rememberCheckCount()
@@ -76,6 +77,9 @@ fun HomeScreen(
     val pending by Graph.db.txns().pendingFlow().collectAsState(initial = emptyList())
 
     LaunchedEffect(version, pending.size) { AppModel.refresh() }
+    // Goals: show the cached copy at once, then refresh quietly.
+    var goals by remember { mutableStateOf<List<Goal>>(Graph.prefs.cachedPlan?.let { runCatching { parsePlan(org.json.JSONObject(it)).first }.getOrNull() } ?: emptyList()) }
+    LaunchedEffect(version) { runCatching { loadPlan().first }.onSuccess { goals = it } }
 
     var pulling by remember { mutableStateOf(false) }
     PullToRefreshBox(
@@ -87,7 +91,13 @@ fun HomeScreen(
             summary = summary, pending = pending.map { it.toRow() }, loading = loading, error = error,
             access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
             onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState, onOpenSettings = onOpenSettings,
-            checkCount = checks, onOpenReview = onOpenReview,
+            checkCount = checks, onOpenReview = onOpenReview, goals = goals, onOpenGoals = onOpenGoals,
+            staleSince = rememberOnResume {
+                val last = Graph.prefs.lastSourceNotif
+                if (last > 0 && System.currentTimeMillis() - last > java.util.concurrent.TimeUnit.HOURS.toMillis(my.douitrack.work.TrackingWatchWorker.STALE_HOURS))
+                    my.douitrack.work.TrackingWatchWorker.staleSince(last) else null
+            },
+            onFixTracking = { openAppDetails(ctx) },
             updateBanner = {
                 Column {
                     UpdateBanner(auto = true, modifier = Modifier.padding(bottom = 12.dp))
@@ -110,6 +120,10 @@ fun HomeContent(
     onOpenSettings: () -> Unit = {},
     checkCount: Int = 0,
     onOpenReview: () -> Unit = {},
+    staleSince: String? = null,
+    onFixTracking: () -> Unit = {},
+    goals: List<Goal> = emptyList(),
+    onOpenGoals: () -> Unit = {},
 ) {
     val sem = LocalSemantic.current
     var allBudgets by remember { mutableStateOf(false) }
@@ -122,6 +136,10 @@ fun HomeContent(
             val alert: (@Composable () -> Unit)? = when {
                 !access -> { { Banner(Icons.Rounded.NotificationsOff, tr("Tracking is off", "Penjejakan dimatikan"),
                     MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, tr("Turn on", "Hidupkan"), onEnableAccess) } }
+                staleSince != null -> { { Banner(Icons.Rounded.WarningAmber,
+                    tr("Nothing tracked since $staleSince. Check battery settings and add anything you paid.",
+                        "Tiada yang dijejak sejak $staleSince. Semak tetapan bateri dan tambah bayaran yang tertinggal."),
+                    MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer, tr("Fix", "Betulkan"), onFixTracking) } }
                 checkCount > 0 -> { { Banner(Icons.Rounded.WarningAmber,
                     tr(if (checkCount > 1) "$checkCount payments need a look" else "1 payment needs a look",
                         "$checkCount bayaran perlu disemak"),
@@ -160,6 +178,18 @@ fun HomeContent(
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().clickable { allBudgets = !allBudgets }.padding(14.dp))
+                }
+            }
+        }
+
+        if (goals.isNotEmpty()) {
+            item { SectionHeader(tr("Saving for", "Simpan untuk"), action = tr("Open", "Buka"), onAction = onOpenGoals) }
+            item {
+                SurfaceCard(onClick = onOpenGoals) {
+                    goals.take(3).forEachIndexed { i, g ->
+                        HomeGoalRow(g)
+                        if (i < minOf(goals.size, 3) - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = sem.hairline)
+                    }
                 }
             }
         }
@@ -306,5 +336,29 @@ private fun SetupBudgetCard(s: Summary?, onOpenBudget: () -> Unit, modifier: Mod
                 androidx.compose.material3.Button(onClick = onOpenBudget) { Text(tr("Set up", "Tetapkan")) }
             }
         }
+    }
+}
+
+/** One goal on Home: icon, name, "RM 500/month to make it", progress bar. */
+@Composable
+private fun HomeGoalRow(g: Goal) {
+    val v = planVisual(g.icon, "savings")
+    val done = g.total >= g.target
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GlyphTile(v.icon, v.color, size = 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(g.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val per = g.perMonth
+                Text(when {
+                    done -> tr("Reached — well done!", "Tercapai — syabas!")
+                    per != null -> tr("Put aside ${rm(per)} a month", "Simpan ${rm(per)} sebulan")
+                    else -> tr("${rm(g.target - g.total)} to go", "Lagi ${rm(g.target - g.total)}")
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("${rmShort(g.total)} / ${rmShort(g.target)}", style = MaterialTheme.typography.labelLarge)
+        }
+        BudgetBar(g.fraction, progress = true, tint = v.color)
     }
 }

@@ -108,7 +108,8 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
     var date by remember { mutableStateOf(t.date) }
     var noteText by remember { mutableStateOf(t.note ?: "") }
     var pickDate by remember { mutableStateOf(false) }
-    var always by remember { mutableStateOf(false) }
+    // A payment to a person: remember them by default, so the next one is categorised for you.
+    var always by remember { mutableStateOf(t.category == Categories.UNVERIFIED) }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -136,21 +137,21 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 t.note?.let { Spacer(Modifier.height(6.dp)); Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
                 TextButton(onClick = { editing = !editing }) {
-                    Text(if (editing) "Hide" else "Edit details")
+                    Text(if (editing) tr("Hide", "Sembunyi") else tr("Edit details", "Ubah butiran"))
                 }
             }
             AnimatedVisibility(editing) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!t.isInstalment && !t.isSplit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1.6f))
+                        OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr("Name", "Nama")) }, singleLine = true, modifier = Modifier.weight(1.6f))
                         OutlinedTextField(amountText, { v -> amountText = v.filter { it.isDigit() || it == '.' }.take(10) }, label = { Text("RM") },
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                     }
                     OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        Text("Date: ${dayLabel(date)}")
+                        Text(tr("Date", "Tarikh") + ": ${dayLabel(date)}")
                     }
-                    OutlinedTextField(noteText, { noteText = it.take(500) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(noteText, { noteText = it.take(500) }, label = { Text(tr("Note", "Nota")) }, modifier = Modifier.fillMaxWidth())
                 }
             }
             if (pickDate) {
@@ -168,17 +169,17 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                         picker.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
                         pickDate = false
                     }) { Text("OK") } },
-                    dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+                    dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Cancel", "Batal")) } },
                 ) { DatePicker(picker) }
             }
             Spacer(Modifier.height(20.dp))
-            Text("Category", style = MaterialTheme.typography.titleSmall)
-            Text(when { cat == Categories.INCOME -> "Money in — counts toward income"; line != null -> "Counts toward $line"; else -> "Tracked, not counted in budget" },
+            Text(tr("Category", "Kategori"), style = MaterialTheme.typography.titleSmall)
+            Text(when { cat == Categories.INCOME -> tr("Money in — counts as income", "Wang masuk — dikira pendapatan"); line != null -> tr("Counts toward $line", "Dikira dalam $line"); else -> tr("Tracked, not in budget", "Dijejak, luar bajet") },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             CategoryGrid(cat) { cat = it }
             if (!t.isIncome) {
-                Text("Paid with", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                Text(tr("Paid with", "Dibayar dengan"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     paidWithOptions(t.source).forEach { m -> FilterChip(selected = paidWith == m, onClick = { paidWith = m }, label = { Text(m) }) }
                 }
@@ -187,8 +188,8 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                 Row(Modifier.fillMaxWidth().clickable { always = !always }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = always, onCheckedChange = { always = it })
                     Column {
-                        Text("Always use for this merchant", style = MaterialTheme.typography.bodyMedium)
-                        Text("Future “${t.merchant}” payments go to $cat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (t.category == Categories.UNVERIFIED) tr("Remember this person", "Ingat orang ini") else tr("Remember this shop", "Ingat kedai ini"), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Next time “${t.merchant}” goes to $cat automatically", "Lain kali “${t.merchant}” terus masuk $cat"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -205,15 +206,15 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
             // Extra actions: instalments, track as item
             if (!t.isIncome && t.amount > 0) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (t.isInstalment && onOpenPlan != null) OutlinedButton(onClick = { onOpenPlan(t.planId!!); onDismiss() }) {
-                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Part ${t.part} of ${t.parts}")
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Part ${t.part} of ${t.parts}", "Ansuran ${t.part}/${t.parts}"))
                 } else if (!t.isInstalment) OutlinedButton(onClick = { splitting = true }) {
-                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pay in instalments")
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Pay in instalments", "Bayar ansuran"))
                 }
                 if (!t.isInstalment && !t.isSplit) OutlinedButton(onClick = { splitBill = true }) {
-                    Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Split bill")
+                    Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Split bill", "Kongsi bil"))
                 }
                 if (onTrackItem != null) OutlinedButton(onClick = { onTrackItem(t); onDismiss() }) {
-                    Icon(Icons.Rounded.Inventory2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Track as item")
+                    Icon(Icons.Rounded.Inventory2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Track as item", "Jejak sebagai barang"))
                 }
             }
             err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
@@ -238,7 +239,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(if (confirmDelete) "Confirm" else "Delete")
+                    Text(if (confirmDelete) tr("Confirm", "Sahkan") else tr("Delete", "Padam"))
                 }
                 Button(
                     enabled = !busy && newAmount != null && (cat != t.category || always || paidWith != t.source || nameChanged || amountChanged || dateChanged || noteChanged),
@@ -268,7 +269,7 @@ fun TxnSheet(t: TxnRow, onDismiss: () -> Unit, onTrackItem: ((TxnRow) -> Unit)? 
                         }
                     },
                     modifier = Modifier.weight(1f).height(48.dp),
-                ) { Text(if (busy) "Saving…" else "Save") }
+                ) { Text(if (busy) tr("Saving…", "Menyimpan…") else tr("Save", "Simpan")) }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -299,13 +300,13 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
-            Text("Add expense", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Add payment", "Tambah bayaran"), style = MaterialTheme.typography.titleLarge)
             if (onScan != null || onCamera != null) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onCamera != null) Button(onClick = onCamera, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Receipt", maxLines = 1)
+                    Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Receipt", "Resit"), maxLines = 1)
                 }
                 if (onScan != null) OutlinedButton(onClick = onScan, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Screenshot", maxLines = 1)
+                    Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Screenshot", "Tangkap layar"), maxLines = 1)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -331,21 +332,21 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
                 )
             }
             Spacer(Modifier.height(20.dp))
-            Text("Category", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Category", "Kategori"), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             CategoryGrid(category) { category = it }
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(merchant, { merchant = it }, label = { Text("Where") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+            OutlinedTextField(merchant, { merchant = it }, label = { Text(tr("Where", "Di mana")) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+            OutlinedTextField(note, { note = it }, label = { Text(tr("Note (optional)", "Nota (pilihan)")) }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
             Spacer(Modifier.height(12.dp))
-            Text("When", style = MaterialTheme.typography.titleSmall)
+            Text(tr("When", "Bila"), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0L to "Today", 1L to "Yesterday", 2L to "2 days ago").forEach { (d, l) ->
+                listOf(0L to tr("Today", "Hari ini"), 1L to tr("Yesterday", "Semalam"), 2L to tr("2 days ago", "2 hari lepas")).forEach { (d, l) ->
                     FilterChip(selected = daysAgo == d, onClick = { daysAgo = d }, label = { Text(l) })
                 }
             }
-            Text("Paid with", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+            Text(tr("Paid with", "Dibayar dengan"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 paidWithOptions(method).forEach { m ->
                     FilterChip(selected = method == m, onClick = { method = m; methodTouched = true }, label = { Text(m) })
@@ -353,8 +354,8 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("This is a refund", style = MaterialTheme.typography.bodyLarge)
-                    Text("Money back — reduces spending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("This is a refund", "Ini bayaran balik"), style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Money back — reduces spending", "Wang dipulangkan — kurangkan perbelanjaan"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = refund, onCheckedChange = { refund = it })
             }
@@ -378,7 +379,7 @@ fun AddSheet(onDismiss: () -> Unit, initialMethod: String = "Cash", onScan: (() 
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (value != null && value > 0) "Add ${rm(value)}" else "Enter an amount") }
+            ) { Text(if (value != null && value > 0) tr("Add ${rm(value)}", "Tambah ${rm(value)}") else tr("Enter an amount", "Masukkan jumlah")) }
             Spacer(Modifier.height(16.dp))
         }
     }

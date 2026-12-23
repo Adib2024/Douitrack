@@ -173,3 +173,38 @@ class MonthlyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
     }
 }
+
+/**
+ * Every ~4 h: if no payment app has been read for [STALE_HOURS], nudge Android to reconnect our
+ * listener and tell the user once (per gap), so a silent stop costs hours, not a week.
+ */
+class TrackingWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val ctx = applicationContext
+        val last = Graph.prefs.lastSourceNotif
+        if (last == 0L || !my.douitrack.ui.hasNotificationAccess(ctx)) return Result.success()
+        if (System.currentTimeMillis() - last < TimeUnit.HOURS.toMillis(STALE_HOURS)) return Result.success()
+        runCatching {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(ctx, my.douitrack.notif.TxnListenerService::class.java))
+        }
+        val hour = LocalDateTime.now(NotificationParser.MY_ZONE).hour
+        if (Graph.prefs.staleWarnedFor != last && hour in 9..21) {
+            Reminders.trackingStopped(ctx, staleSince(last))
+            Graph.prefs.staleWarnedFor = last
+        }
+        return Result.success()
+    }
+
+    companion object {
+        const val STALE_HOURS = 30L
+        fun schedule(ctx: Context) {
+            val req = PeriodicWorkRequestBuilder<TrackingWatchWorker>(4, TimeUnit.HOURS).build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("tracking-watch", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+        /** "Tue, 10 Dec, 3:15 pm" in the app's language. */
+        fun staleSince(ms: Long): String = java.time.Instant.ofEpochMilli(ms).atZone(NotificationParser.MY_ZONE)
+            .format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM, h:mm a",
+                if (Graph.prefs.language == "ms") my.douitrack.ui.Lang.MALAY else Locale.ENGLISH))
+    }
+}

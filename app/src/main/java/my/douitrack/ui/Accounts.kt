@@ -147,7 +147,7 @@ fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
         // Stacked (amount, then have / owe) so big numbers fit on 360dp phones.
         SurfaceCard {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Text("Net worth", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Net worth", "Nilai bersih"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(money(data.net), style = Money.Large.copy(fontSize = Money.Hero.fontSize * 0.7f), maxLines = 1)
                 FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("You have ${moneyShort(data.assets)}", style = Money.Small, color = sem.success)
@@ -158,7 +158,7 @@ fun AccountsSection(data: AccountsData, onEdit: (Account) -> Unit) {
         if (data.accounts.isEmpty()) return@Column
         Text("YOUR CARDS · TAP ONE TO OPEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         CardStack(data.accounts, onEdit)
-        Text("Balances update from the payments Douitrack sees. Tap the front card to correct a balance, or swipe it down to put it back.",
+        Text(tr("Balances update from the payments Douitrack sees. Tap the front card to correct a balance, or swipe it down to put it back.", "Baki dikemas kini daripada bayaran yang Douitrack nampak. Ketik kad depan untuk betulkan baki, atau leret ke bawah untuk simpan semula."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -252,7 +252,7 @@ private fun AccountCard(a: Account, modifier: Modifier, onClick: () -> Unit) {
         Spacer(Modifier.weight(1f))
         if (a.isCard) {
             val credit = a.current < -0.004
-            Text(if (credit) "In credit (you overpaid)" else "You owe", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+            Text(if (credit) tr("In credit (you overpaid)", "Lebihan bayaran") else tr("You owe", "Hutang anda"), color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(rm(kotlin.math.abs(a.current)), color = ink, style = Money.Large, modifier = Modifier.weight(1f))
                 a.nextDue?.let { Text("Pay by ${it.format(dueFmt)}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF7F1D1D),
@@ -265,7 +265,7 @@ private fun AccountCard(a: Account, modifier: Modifier, onClick: () -> Unit) {
                     modifier = Modifier.padding(top = 4.dp))
             }
         } else {
-            Text("Balance", color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+            Text(tr("Balance", "Baki"), color = ink.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
             Text(money(a.current), color = ink, style = Money.Large)
         }
     }
@@ -293,24 +293,24 @@ fun AccountSheet(a: Account?, onDismiss: () -> Unit, onSaved: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (a == null) "New account" else "Edit account", style = MaterialTheme.typography.titleLarge)
+            Text(if (a == null) tr("New account", "Akaun baru") else tr("Edit account", "Ubah akaun"), style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("bank" to "Bank", "ewallet" to "E-wallet", "card" to "Card", "cash" to "Cash").forEach { (k, l) ->
                     FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(l) })
                 }
             }
-            OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, placeholder = { Text("e.g. MAE, Maybank Ikhwan Mastercard") },
+            OutlinedTextField(name, { name = it.take(40) }, label = { Text(tr("Name", "Nama")) }, placeholder = { Text("e.g. MAE, Maybank Ikhwan Mastercard") },
                 singleLine = true, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(balance, { balance = it.filter { c -> c.isDigit() || c == '.' || c == '-' } },
-                label = { Text(if (kind == "card") "Amount you owe now" else "Balance now") }, prefix = { Text("RM ") }, singleLine = true,
+                label = { Text(if (kind == "card") tr("Amount you owe now", "Hutang sekarang") else tr("Balance now", "Baki sekarang")) }, prefix = { Text("RM ") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
             if (kind == "card") Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(limit, { limit = it.filter(Char::isDigit) }, label = { Text("Limit") }, prefix = { Text("RM ") }, singleLine = true,
+                OutlinedTextField(limit, { limit = it.filter(Char::isDigit) }, label = { Text(tr("Limit", "Had")) }, prefix = { Text("RM ") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f))
-                OutlinedTextField(due, { due = it.filter(Char::isDigit).take(2) }, label = { Text("Due day") }, placeholder = { Text("18") }, singleLine = true,
+                OutlinedTextField(due, { due = it.filter(Char::isDigit).take(2) }, label = { Text(tr("Due day", "Hari matang")) }, placeholder = { Text("18") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f))
             }
-            Text("Payments from these update the balance", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Payments from these update the balance", "Bayaran dari sini mengemas kini baki"), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 known.forEach { s -> FilterChip(selected = s in sources, onClick = { if (s in sources) sources.remove(s) else sources.add(s) }, label = { Text(s) }) }
             }
@@ -321,7 +321,7 @@ fun AccountSheet(a: Account?, onDismiss: () -> Unit, onSaved: () -> Unit) {
                     scope.launch {
                         try { Graph.api.accountsOp(JSONObject().put("op", "delete").put("id", a.id)); onSaved(); close() } catch (e: Exception) { err = friendlyError(e) }
                     }
-                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) "Confirm delete" else "Delete", color = MaterialTheme.colorScheme.error) }
+                }, modifier = Modifier.height(50.dp)) { Text(if (confirmDelete) tr("Confirm delete", "Sahkan padam") else tr("Delete", "Padam"), color = MaterialTheme.colorScheme.error) }
                 Button(
                     enabled = name.isNotBlank() && balance.toDoubleOrNull() != null,
                     onClick = {
@@ -339,7 +339,7 @@ fun AccountSheet(a: Account?, onDismiss: () -> Unit, onSaved: () -> Unit) {
                         }
                     },
                     modifier = Modifier.weight(1f).height(50.dp),
-                ) { Text("Save") }
+                ) { Text(tr("Save", "Simpan")) }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -367,21 +367,21 @@ fun AccountsScreen(contentPadding: androidx.compose.foundation.layout.PaddingVal
         androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = pulling, onRefresh = { pulling = true; reload++ }, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Accounts", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+                Text(tr("Accounts", "Akaun"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 val d = data
                 when {
                     d == null -> if (err == null) SurfaceCard { SkeletonRows(3) }
-                    d.accounts.isEmpty() -> EmptyState(Icons.Rounded.AccountBalance, "All your money in one place",
-                        "Add your bank, e-wallets and cards with today's balance. Douitrack keeps them up to date from your payments and shows your net worth.",
-                        action = "Add account", onAction = { adding = true })
+                    d.accounts.isEmpty() -> EmptyState(Icons.Rounded.AccountBalance, tr("All your money in one place", "Semua duit anda di satu tempat"),
+                        tr("Add your bank, e-wallets and cards with today's balance. Douitrack keeps them up to date from your payments and shows your net worth.", "Tambah bank, e-dompet dan kad dengan baki hari ini. Douitrack kemas kini dari bayaran anda dan tunjuk nilai bersih."),
+                        action = tr("Add account", "Tambah akaun"), onAction = { adding = true })
                     else -> AccountsSection(d, onEdit = { edit = it })
                 }
             }
         }
         androidx.compose.material3.ExtendedFloatingActionButton(
             onClick = { adding = true },
-            icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Add, null) }, text = { Text("Add account") },
+            icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Add, null) }, text = { Text(tr("Add account", "Tambah akaun")) },
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )

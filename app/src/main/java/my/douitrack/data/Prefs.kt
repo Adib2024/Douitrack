@@ -117,6 +117,16 @@ class Prefs(context: Context) {
         set(v) = plain.edit().putBoolean("apps_chosen", v).apply()
 
     /** "system" | "light" | "dark" */
+    /** When a payment app's notification was last read (any result), to spot tracking that silently stopped. */
+    var lastSourceNotif: Long
+        get() = plain.getLong("last_source_notif", 0L)
+        set(v) = plain.edit().putLong("last_source_notif", v).apply()
+
+    /** lastSourceNotif value we already warned about, so one gap gives one warning. */
+    var staleWarnedFor: Long
+        get() = plain.getLong("stale_warned_for", -1L)
+        set(v) = plain.edit().putLong("stale_warned_for", v).apply()
+
     /** 1st of the month: "November wrapped" notification. */
     var monthlyReport: Boolean
         get() = plain.getBoolean("monthly_report", true)

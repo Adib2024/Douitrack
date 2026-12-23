@@ -129,6 +129,10 @@ class MainActivity : FragmentActivity() {
             }
             intent.data = null
         }
+        if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "home") {
+            openHome.value = true
+            intent.removeExtra(Reminders.EXTRA_OPEN)
+        }
         if (intent?.getStringExtra(Reminders.EXTRA_OPEN) == "update") {
             AppModel.updateRequested.value = true
             openHome.value = true
@@ -298,7 +302,8 @@ class MainActivity : FragmentActivity() {
                             Sub.NONE -> when (t) {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList,
-                                    onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS }, onOpenReview = { sub = Sub.REVIEW })
+                                    onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS }, onOpenReview = { sub = Sub.REVIEW },
+                                    onOpenGoals = { planSection = 0; tab = Tab.PLAN })
                                 Tab.ACCOUNTS -> AccountsScreen(pad)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY },

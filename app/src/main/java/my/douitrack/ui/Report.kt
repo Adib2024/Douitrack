@@ -145,9 +145,9 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
     LazyColumn(Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { SubScreenHeader("Monthly report", onBack) }
-                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
-                IconButton(onClick = { month = month.plusMonths(1) }, enabled = month < thisMonth) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month") }
+                Box(Modifier.weight(1f)) { SubScreenHeader(tr("Monthly report", "Laporan bulanan"), onBack) }
+                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, tr("Previous month", "Bulan lepas")) }
+                IconButton(onClick = { month = month.plusMonths(1) }, enabled = month < thisMonth) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Next month", "Bulan depan")) }
             }
         }
         error?.let { e -> item { Banner(Icons.Rounded.CloudOff, e, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant) } }
@@ -159,15 +159,15 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
         item { ReportHero(r) }
         item {
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat("Daily average", rm(r.dailyAverage), Modifier.weight(1f))
-                Stat("Busiest day", r.busiestDay?.let { rmShort(it.total) } ?: "—", Modifier.weight(1f),
+                Stat(tr("Daily average", "Purata harian"), rm(r.dailyAverage), Modifier.weight(1f))
+                Stat(tr("Busiest day", "Hari paling sibuk"), r.busiestDay?.let { rmShort(it.total) } ?: "—", Modifier.weight(1f),
                     r.busiestDay?.let { dayLabel(it.date.toString()) })
-                Stat(if (r.income > 0) "Kept" else "Income", if (r.income > 0) rmShort(r.income - r.total) else "—", Modifier.weight(1f),
+                Stat(if (r.income > 0) tr("Kept", "Baki simpan") else tr("Income", "Pendapatan"), if (r.income > 0) rmShort(r.income - r.total) else "—", Modifier.weight(1f),
                     if (r.income > 0) "of ${rmShort(r.income)} in" else "none recorded")
             }
         }
         if (r.byCategory.isNotEmpty()) {
-            item { SectionHeader("Where it went") }
+            item { SectionHeader(tr("Where it went", "Ke mana duit pergi")) }
             item {
                 SurfaceCard {
                     val shown = r.byCategory.take(5)
@@ -197,7 +197,7 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
             }
         }
         if (r.shops.isNotEmpty()) {
-            item { SectionHeader("Top shops") }
+            item { SectionHeader(tr("Top shops", "Kedai utama")) }
             item {
                 SurfaceCard {
                     r.shops.forEachIndexed { i, m ->
@@ -216,7 +216,7 @@ fun ReportScreen(contentPadding: PaddingValues, initial: YearMonth, onBack: () -
             }
         }
         r.biggest?.let { b ->
-            item { SectionHeader("Biggest payment") }
+            item { SectionHeader(tr("Biggest payment", "Bayaran terbesar")) }
             item { SurfaceCard { TxnListItem(b, onClick = { onOpenTxn(b) }, showDate = true) } }
         }
         item {
@@ -336,7 +336,7 @@ suspend fun shareCsv(ctx: Context, month: YearMonth?) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_SUBJECT, "Douitrack · ${month?.let { monthLabel(it) } ?: "All time"}")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    ctx.startActivity(Intent.createChooser(send, "Share spreadsheet").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    ctx.startActivity(Intent.createChooser(send, tr("Share spreadsheet", "Kongsi spreadsheet")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 @Composable
@@ -351,10 +351,10 @@ fun ExportDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         icon = { Icon(Icons.Rounded.TableChart, null) },
-        title = { Text("Export to spreadsheet") },
+        title = { Text(tr("Export to spreadsheet", "Eksport ke spreadsheet")) },
         text = {
             Column {
-                Text("A CSV file with date, shop, amount, category, paid with and note. Opens in Excel, Google Sheets or Numbers.",
+                Text(tr("A CSV file with date, shop, amount, category, paid with and note. Opens in Excel, Google Sheets or Numbers.", "Fail CSV dengan tarikh, kedai, jumlah, kategori, cara bayar dan nota. Boleh buka di Excel, Google Sheets atau Numbers."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
@@ -377,9 +377,9 @@ fun ExportDialog(onDismiss: () -> Unit) {
                     try { shareCsv(ctx, pick); onDismiss() } catch (e: Exception) { err = e.message ?: friendlyError(e) }
                     busy = false
                 }
-            }) { Text(if (busy) "Preparing…" else "Export") }
+            }) { Text(if (busy) tr("Preparing…", "Menyediakan…") else tr("Export", "Eksport")) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("Cancel", "Batal")) } },
     )
 }
 

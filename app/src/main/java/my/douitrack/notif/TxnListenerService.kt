@@ -74,6 +74,8 @@ class TxnListenerService : NotificationListenerService() {
     private suspend fun handle(n: Notif, rescan: Boolean = false) {
         val db = Graph.db
         val r = Graph.parser().parse(n)
+        // Heartbeat: a payment app spoke to us (whatever we made of it).
+        if (r != ParseResult.NotWhitelisted && n.postedAt > Graph.prefs.lastSourceNotif) Graph.prefs.lastSourceNotif = n.postedAt
         // A re-read after reconnecting only adds payments we don't have yet, silently.
         if (rescan && (r !is ParseResult.Expense || db.txns().count(r.txn.id) > 0)) return
         // Samsung Wallet QR payments get no MAE notification. If Samsung Wallet itself posts

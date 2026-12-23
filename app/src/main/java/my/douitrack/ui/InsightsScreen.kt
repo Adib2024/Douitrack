@@ -92,11 +92,11 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Insights", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { month = month.minusMonths(1); selected = null }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
+                    Text(tr("Insights", "Analisis"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { month = month.minusMonths(1); selected = null }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, tr("Previous month", "Bulan lepas")) }
                     Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
                     IconButton(onClick = { month = month.plusMonths(1); selected = if (month == thisMonth) today() else null }, enabled = month < thisMonth) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month")
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Next month", "Bulan depan"))
                     }
                 }
             }
@@ -104,7 +104,7 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
 
             val d = data
             if (d == null) {
-                item { if (loading) SurfaceCard { SkeletonRows(5) } else EmptyState(Icons.Rounded.Insights, "No insights yet", "Pull down to refresh once you're online.") }
+                item { if (loading) SurfaceCard { SkeletonRows(5) } else EmptyState(Icons.Rounded.Insights, tr("No insights yet", "Belum ada analisis"), tr("Pull down to refresh once you're online.", "Tarik ke bawah untuk muat semula bila ada internet.")) }
                 return@LazyColumn
             }
 
@@ -112,7 +112,7 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
             item { Headline(d) }
             item {
                 SurfaceCard(Modifier.padding(top = 10.dp), onClick = onOpenWeek) {
-                    SettingsRow(Icons.Rounded.DateRange, "This week", "Week so far vs last week, day by day", onClick = onOpenWeek)
+                    SettingsRow(Icons.Rounded.DateRange, tr("This week", "Minggu ini"), tr("Week so far vs last week, day by day", "Minggu ini berbanding minggu lepas"), onClick = onOpenWeek)
                 }
             }
             item {
@@ -121,7 +121,7 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
             }
 
             // ── Calendar
-            item { SectionHeader("Every day") }
+            item { SectionHeader(tr("Every day", "Setiap hari")) }
             item {
                 SurfaceCard { Column(Modifier.padding(16.dp)) { CalendarHeatmap(d, selected) { selected = it } } }
             }
@@ -135,16 +135,16 @@ fun InsightsScreen(contentPadding: PaddingValues, onOpenTxn: (TxnRow) -> Unit, o
             }
 
             // ── Bars
-            item { SectionHeader("Daily spending") }
+            item { SectionHeader(tr("Daily spending", "Belanja harian")) }
             item { SurfaceCard { Column(Modifier.padding(16.dp)) { DailyBars(d, selected) { selected = it } } } }
 
             // ── Where it went
-            item { SectionHeader("Where it went") }
+            item { SectionHeader(tr("Where it went", "Ke mana duit pergi")) }
             item { SurfaceCard { WhereItWent(d) } }
 
             // ── Top merchants
             if (d.merchants.isNotEmpty()) {
-                item { SectionHeader("Top places") }
+                item { SectionHeader(tr("Top places", "Tempat utama")) }
                 item { SurfaceCard { TopMerchants(d) } }
             }
         }
@@ -159,14 +159,14 @@ private fun Headline(d: InsightsData) {
         SurfaceCard {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (d.month == YearMonth.from(today())) "Spent so far" else "Spent in ${monthLabel(d.month)}",
+                    Text(if (d.month == YearMonth.from(today())) tr("Spent so far", "Dibelanja setakat ini") else "Spent in ${monthLabel(d.month)}",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(rm(d.total), style = Money.Large)
                     val last = d.lastMonthSamePoint
                     if (last != null && last > 0) {
                         val diff = d.total - last
                         val (icon, tint, word) = when {
-                            kotlin.math.abs(diff) < 0.5 -> Triple(Icons.AutoMirrored.Rounded.TrendingFlat, MaterialTheme.colorScheme.onSurfaceVariant, "Same as")
+                            kotlin.math.abs(diff) < 0.5 -> Triple(Icons.AutoMirrored.Rounded.TrendingFlat, MaterialTheme.colorScheme.onSurfaceVariant, tr("Same as", "Sama seperti"))
                             diff < 0 -> Triple(Icons.AutoMirrored.Rounded.TrendingDown, sem.success, "${rm(-diff)} less than")
                             else -> Triple(Icons.AutoMirrored.Rounded.TrendingUp, MaterialTheme.colorScheme.error, "${rm(diff)} more than")
                         }
@@ -176,7 +176,7 @@ private fun Headline(d: InsightsData) {
                             Text("$word this point last month", style = MaterialTheme.typography.bodySmall)
                         }
                     } else {
-                        Text("Comparison with last month starts next month", style = MaterialTheme.typography.bodySmall,
+                        Text(tr("Comparison with last month starts next month", "Perbandingan dengan bulan lepas bermula bulan depan"), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
@@ -189,12 +189,12 @@ private fun Headline(d: InsightsData) {
             SurfaceCard {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (s.incomeTotal > 0) "Income this month" else "Expected income", style = MaterialTheme.typography.labelMedium,
+                        Text(if (s.incomeTotal > 0) tr("Income this month", "Pendapatan bulan ini") else tr("Expected income", "Jangkaan pendapatan"), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(rm(inc), style = Money.Medium)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(if (saved >= 0) "Saved so far" else "Over income", style = MaterialTheme.typography.labelMedium,
+                        Text(if (saved >= 0) tr("Saved so far", "Simpanan setakat ini") else tr("Over income", "Melebihi pendapatan"), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(rm(kotlin.math.abs(saved)), style = Money.Medium, color = if (saved >= 0) sem.success else MaterialTheme.colorScheme.error)
                         if (saved >= 0) Text("${(saved / inc * 100).toInt()}% of income", style = MaterialTheme.typography.labelSmall,
@@ -204,9 +204,9 @@ private fun Headline(d: InsightsData) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MiniStat("Daily average", rm(d.average), "budget ${rm(d.dailyBudget)}", Modifier.weight(1f))
-            MiniStat("Highest day", d.highest?.let { rm(it.total) } ?: "—", d.highest?.let { dayLabel(it.date.toString()) } ?: "no spending yet", Modifier.weight(1f))
-            MiniStat("Under budget", if (d.month == YearMonth.from(today())) "${d.streakUnder} day${if (d.streakUnder == 1) "" else "s"}" else "—",
+            MiniStat(tr("Daily average", "Purata harian"), rm(d.average), "budget ${rm(d.dailyBudget)}", Modifier.weight(1f))
+            MiniStat(tr("Highest day", "Hari tertinggi"), d.highest?.let { rm(it.total) } ?: "—", d.highest?.let { dayLabel(it.date.toString()) } ?: "no spending yet", Modifier.weight(1f))
+            MiniStat(tr("Under budget", "Bawah bajet"), if (d.month == YearMonth.from(today())) "${d.streakUnder} day${if (d.streakUnder == 1) "" else "s"}" else "—",
                 if (d.month == YearMonth.from(today())) "in a row" else "this month", Modifier.weight(1f))
         }
     }
@@ -249,7 +249,7 @@ private fun DayCard(day: DayStat, dailyBudget: Double, onOpenTxn: (TxnRow) -> Un
 @Composable
 private fun WhereItWent(d: InsightsData) {
     if (d.byCategory.isEmpty()) {
-        Text("Nothing counted yet this month.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp)); return
+        Text(tr("Nothing counted yet this month.", "Belum ada belanja bulan ini."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp)); return
     }
     val total = d.byCategory.sumOf { it.second }
     val max = d.byCategory.first().second

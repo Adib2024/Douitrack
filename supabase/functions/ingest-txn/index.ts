@@ -1,4 +1,4 @@
-// POST /ingest-txn  body: Txn | Txn[]  → upsert. Re-applies category_rules when category is Misc/empty.
+// POST /ingest-txn  body: Txn | Txn[]  → upsert. Re-applies category_rules when category is Misc/Unverified/empty.
 import { admin, authUser, categorise, ID_RE, json } from "../_shared/common.ts";
 
 type Txn = {
@@ -70,7 +70,8 @@ Deno.serve(async (req) => {
   items.splice(0, items.length, ...items.filter((t) => !goneIds.has(t.id)));
   if (items.length === 0)
     return json({ ok: true, count: 0, deleted: deleted.map((t) => t.id), categories: deleted.map((t) => ({ id: t.id, category: t.category ?? "Misc" })) });
-  const needRules = items.some((t) => !t.category || t.category === "Misc");
+  const RULED = new Set(["Misc", "Unverified - check"]);
+  const needRules = items.some((t) => !t.category || RULED.has(t.category));
   let rules: { keyword: string; category: string }[] = [];
   if (needRules) {
     const { data, error } = await db.from("category_rules").select("keyword, category").eq("user_id", uid);
@@ -80,7 +81,8 @@ Deno.serve(async (req) => {
 
   const rows = await Promise.all(items.map(async (t) => {
     let category = t.category || "Misc";
-    if (category === "Misc") category = categorise(t.merchant, rules) ?? "Misc";
+    // Remembered shops and people ("Nazli = Makan") win over Misc and "paid to a person".
+    if (RULED.has(category)) category = categorise(t.merchant, rules) ?? category;
     // Foreign card spend: the app sends an estimate; replace it with that day's rate when we can.
     const cur = typeof t.currency === "string" && CUR_RE.test(t.currency) ? t.currency : "MYR";
     const foreign = cur !== "MYR" && typeof t.foreign_amount === "number" && Number.isFinite(t.foreign_amount) ? t.foreign_amount : null;
