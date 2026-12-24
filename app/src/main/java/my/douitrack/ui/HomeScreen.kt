@@ -1,5 +1,9 @@
 package my.douitrack.ui
 
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -66,6 +70,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit = {},
     onOpenReview: () -> Unit = {},
     onOpenGoals: () -> Unit = {},
+    onAdd: () -> Unit = {},
+    onOpenReport: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val checks = rememberCheckCount()
@@ -92,6 +98,7 @@ fun HomeScreen(
             access = hasNotificationAccess(ctx), onEnableAccess = { openNotificationAccess(ctx) },
             onOpenTxn = onOpenTxn, onSeeAll = onSeeAll, onOpenInsights = onOpenInsights, listState = listState, onOpenSettings = onOpenSettings,
             checkCount = checks, onOpenReview = onOpenReview, goals = goals, onOpenGoals = onOpenGoals,
+            onAdd = onAdd, onOpenReport = onOpenReport, onOpenBudget = onOpenBudget,
             staleSince = rememberOnResume {
                 val last = Graph.prefs.lastSourceNotif
                 if (last > 0 && System.currentTimeMillis() - last > java.util.concurrent.TimeUnit.HOURS.toMillis(my.douitrack.work.TrackingWatchWorker.STALE_HOURS))
@@ -124,6 +131,9 @@ fun HomeContent(
     onFixTracking: () -> Unit = {},
     goals: List<Goal> = emptyList(),
     onOpenGoals: () -> Unit = {},
+    onAdd: () -> Unit = {},
+    onOpenReport: () -> Unit = {},
+    onOpenBudget: () -> Unit = {},
 ) {
     val sem = LocalSemantic.current
     var allBudgets by remember { mutableStateOf(false) }
@@ -159,26 +169,18 @@ fun HomeContent(
             return@LazyColumn
         }
 
-        item { Hero(s) }
-        item { QuickStats(s, onOpenInsights) }
+        item { Hero(s, onOpenInsights) }
+        item { QuickActions(onAdd, onOpenReport, onOpenGoals, onOpenBudget) }
 
-        // Budgets: the ones that need attention first; the rest behind "Show all".
+        // Budgets: colourful rings, the ones that need attention first. Swipe for the rest.
         val sorted = s.lines.sortedByDescending { it.fraction }
-        val visible = if (allBudgets) sorted else sorted.take(3)
-        item { SectionHeader(tr("Budgets", "Bajet")) }
-        item {
-            SurfaceCard {
-                visible.forEachIndexed { i, l ->
-                    BudgetRow(l)
-                    if (i < visible.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = sem.hairline)
-                }
-                if (sorted.size > 3) {
-                    HorizontalDivider(color = sem.hairline)
-                    Text(if (allBudgets) tr("Show less", "Kurangkan") else tr("Show all ${sorted.size}", "Tunjuk semua ${sorted.size}"),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().clickable { allBudgets = !allBudgets }.padding(14.dp))
-                }
+        if (sorted.isNotEmpty()) {
+            item { SectionHeader(tr("Budgets", "Bajet"), action = tr("Edit", "Ubah"), onAction = onOpenBudget) }
+            item {
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(end = 4.dp),
+                ) { items(sorted.size) { k -> BudgetRing(sorted[k], onClick = onOpenInsights) } }
             }
         }
 
@@ -201,9 +203,9 @@ fun HomeContent(
                 if (rows.isEmpty()) {
                     EmptyState(Icons.Rounded.ReceiptLong, tr("No payments yet", "Belum ada bayaran"),
                         tr("They show up here when you pay.", "Akan muncul di sini bila anda bayar."))
-                } else rows.take(5).forEachIndexed { i, t ->
+                } else rows.take(4).forEachIndexed { i, t ->
                     TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) }, showDate = true)
-                    if (i < minOf(rows.size, 5) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = sem.hairline)
+                    if (i < minOf(rows.size, 4) - 1) HorizontalDivider(Modifier.padding(start = 70.dp), color = sem.hairline)
                 }
             }
         }
@@ -231,7 +233,7 @@ private fun Greeting(onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun Hero(s: Summary) {
+private fun Hero(s: Summary, onOpenInsights: () -> Unit) {
     val t = today()
     val daysInMonth = t.lengthOfMonth()
     val daysLeft = daysInMonth - t.dayOfMonth + 1
@@ -243,70 +245,102 @@ private fun Hero(s: Summary) {
         spentFrac > pace + 0.08 -> tr("Spending fast", "Belanja laju") to Color(0xFFFBBF24)
         else -> tr("On track", "Terkawal") to Color(0xFF5EEAD4)
     }
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brand.HeroGradient)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp)).padding(24.dp)
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Brand.HeroGradient)
+            // Soft glow in the status colour, top-right: tells you how it's going before you read anything.
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(dot.copy(alpha = 0.28f), Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f), radius = 700f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
     ) {
-        Column {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (over) tr("Over budget by", "Terlebih bajet") else tr("You can still spend", "Baki boleh belanja"),
-                    color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (over) tr("Over budget by", "Terlebih bajet") else tr("Left to spend", "Baki boleh belanja"),
+                    color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clip(CircleShape).background(dot.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Box(Modifier.size(7.dp).background(dot, CircleShape))
                     Spacer(Modifier.width(6.dp))
                     Text(status, color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(rm(kotlin.math.abs(s.left)), style = Money.Hero, color = Color.White)
-            Spacer(Modifier.height(4.dp))
             Text(
-                if (over) tr("Spent ${rm(s.totalSpent)} of ${rmShort(s.totalBudget)}", "Belanja ${rm(s.totalSpent)} daripada ${rmShort(s.totalBudget)}")
-                else tr("About ${rm(s.left / daysLeft)} a day · $daysLeft days left", "Lebih kurang ${rm(s.left / daysLeft)} sehari · $daysLeft hari lagi"),
-                color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium,
+                if (over) tr("${rm(s.totalSpent)} of ${rmShort(s.totalBudget)}", "${rm(s.totalSpent)} daripada ${rmShort(s.totalBudget)}")
+                else tr("${rm(s.left / daysLeft)} a day · $daysLeft days left", "${rm(s.left / daysLeft)} sehari · $daysLeft hari lagi"),
+                color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
             BudgetBar(spentFrac, height = 6.dp, pace = pace, onBrand = true)
+            Spacer(Modifier.height(16.dp))
+        }
+        // Today / this week strip along the bottom of the card.
+        Row(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.05f))
+            .clickable(onClick = onOpenInsights).padding(horizontal = 24.dp, vertical = 12.dp)) {
+            HeroFigure(tr("Today", "Hari ini"), rm(s.today), Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.12f)))
+            HeroFigure(tr("This week", "Minggu ini"), rm(s.week), Modifier.weight(1f).padding(start = 16.dp))
         }
     }
 }
 
 @Composable
-private fun QuickStats(s: Summary, onOpenInsights: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatTile(tr("Today", "Hari ini"), rm(s.today), Modifier.weight(1f), onOpenInsights)
-        StatTile(tr("This week", "Minggu ini"), rm(s.week), Modifier.weight(1f), onOpenInsights)
+private fun HeroFigure(label: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+        Text(value, style = Money.Small, color = Color.White, maxLines = 1)
+    }
+}
+
+/** Shortcuts, bank-app style: the things people look for, one tap away. */
+@Composable
+private fun QuickActions(onAdd: () -> Unit, onReport: () -> Unit, onGoals: () -> Unit, onBudget: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        QuickAction(Icons.Rounded.Add, tr("Add", "Tambah"), Color(0xFF0F766E), onAdd)
+        QuickAction(Icons.Rounded.Insights, tr("Report", "Laporan"), Color(0xFF7C3AED), onReport)
+        QuickAction(Icons.Rounded.Flag, tr("Goals", "Matlamat"), Color(0xFF0284C7), onGoals)
+        QuickAction(Icons.Rounded.Tune, tr("Budget", "Bajet"), Color(0xFFEA580C), onBudget)
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
-    Column(
-        modifier.clip(MaterialTheme.shapes.large).background(LocalSemantic.current.card)
-            .border(1.dp, LocalSemantic.current.hairline, MaterialTheme.shapes.large)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(value, style = Money.Medium, maxLines = 1)
+private fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp)) {
+        GlyphTile(icon, color, size = 52.dp)
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
+/** A budget as a coloured ring: how full, what's left. */
 @Composable
-private fun BudgetRow(l: Line) {
+private fun BudgetRing(l: Line, onClick: () -> Unit) {
     val sem = LocalSemantic.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(l.line, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(
-                if (l.left >= 0) tr("${rm(l.left)} left", "Baki ${rm(l.left)}") else tr("${rm(-l.left)} over", "Lebih ${rm(-l.left)}"),
-                style = Money.Small,
-                color = when { l.left < 0 -> MaterialTheme.colorScheme.error; l.fraction >= 0.85 -> sem.warning; else -> MaterialTheme.colorScheme.onSurface },
-            )
+    val v = lineVisual(l.line)
+    val over = l.left < 0
+    val ring = when { over -> MaterialTheme.colorScheme.error; l.fraction >= 0.85 -> sem.warning; else -> v.color }
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val anim by androidx.compose.animation.core.animateFloatAsState(l.fraction.toFloat().coerceIn(0f, 1f), androidx.compose.animation.core.tween(800), label = "ring")
+    Column(
+        Modifier.width(128.dp).clip(MaterialTheme.shapes.large).background(sem.card)
+            .border(1.dp, sem.hairline, MaterialTheme.shapes.large).clickable(onClick = onClick).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val st = androidx.compose.ui.graphics.drawscope.Stroke(width = 7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawArc(track, -90f, 360f, false, style = st)
+                if (anim > 0f) drawArc(ring, -90f, 360f * anim, false, style = st)
+            }
+            Icon(v.icon, null, tint = v.color, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(10.dp))
-        BudgetBar(l.fraction, height = 5.dp)
+        Text(l.line, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(if (over) tr("${rmShort(-l.left)} over", "Lebih ${rmShort(-l.left)}") else tr("${rmShort(l.left)} left", "Baki ${rmShort(l.left)}"),
+            style = MaterialTheme.typography.bodySmall, color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

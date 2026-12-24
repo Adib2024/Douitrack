@@ -2,6 +2,10 @@
 
 package my.douitrack.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -166,14 +170,40 @@ fun ActivityScreen(
                     }
                 }
             }
-            // Month summary in plain words
+            // Month summary: total, then a colour bar of where it went. Tap a colour to filter.
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Spent", "Dibelanja"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(rm(total), style = Money.Large)
+                val byCat = shown.filter { it.counted && it.amount > 0 }.groupBy { it.category }
+                    .map { (c, r) -> c to r.sumOf { it.amount } }.sortedByDescending { it.second }
+                SurfaceCard(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Column(Modifier.weight(1f)) {
+                                Text(tr("Spent", "Dibelanja"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(rm(total), style = Money.Large)
+                            }
+                            Text(countOf(shown.size, "payment", "bayaran"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val sum = byCat.sumOf { it.second }
+                        if (sum > 0 && filter == null) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                byCat.forEach { (c, a) ->
+                                    Box(Modifier.weight((a / sum).toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(categoryVisual(c).color))
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                byCat.take(5).forEach { (c, a) ->
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clip(CircleShape).clickable { filter = c }.padding(vertical = 2.dp, horizontal = 2.dp)) {
+                                        Box(Modifier.size(8.dp).background(categoryVisual(c).color, CircleShape))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("$c ${(a / sum * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Text(countOf(shown.size, "payment", "bayaran"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             error?.let { e -> item { Column(Modifier.padding(16.dp)) { Banner(Icons.Rounded.CloudOff, e, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant) } } }
@@ -193,7 +223,7 @@ fun ActivityScreen(
                 else -> shown.groupBy { it.date }.forEach { (date, dayRows) ->
                     item(key = "h-$date") {
                         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)) {
-                            Text(dayLabel(date), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text(dayLabel(date), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             Text(rm(dayRows.filter { it.counted }.sumOf { it.amount }), style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

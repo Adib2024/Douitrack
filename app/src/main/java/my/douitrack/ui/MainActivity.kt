@@ -303,7 +303,9 @@ class MainActivity : FragmentActivity() {
                                 Tab.HOME -> HomeScreen(pad, onOpenTxn = { openTxn = it }, onSeeAll = { activityFilter = it; tab = Tab.ACTIVITY },
                                     onOpenInsights = { tab = Tab.INSIGHTS }, onOpenBudget = { sub = Sub.BUDGET }, listState = homeList,
                                     onOpenSettings = { fromSettings = true; sub = Sub.SETTINGS }, onOpenReview = { sub = Sub.REVIEW },
-                                    onOpenGoals = { planSection = 0; tab = Tab.PLAN })
+                                    onOpenGoals = { planSection = 0; tab = Tab.PLAN },
+                                    onAdd = { addMethod = "Cash"; adding = true },
+                                    onOpenReport = { reportMonth = java.time.YearMonth.from(today()).toString(); fromSettings = false; sub = Sub.REPORT })
                                 Tab.ACCOUNTS -> AccountsScreen(pad)
                                 Tab.ACTIVITY -> ActivityScreen(pad, activityFilter, onOpenTxn = { openTxn = it }, listState = activityList)
                                 Tab.INSIGHTS -> InsightsScreen(pad, onOpenTxn = { openTxn = it }, onOpenWeek = { sub = Sub.WEEKLY },

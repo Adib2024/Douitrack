@@ -278,7 +278,7 @@ private fun WhereItWent(d: InsightsData) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((amt / max).toFloat().coerceIn(0.02f, 1f)).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth((amt / max).toFloat().coerceIn(0.02f, 1f)).clip(CircleShape).background(categoryVisual(cat).color))
                 }
             }
         }

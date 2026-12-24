@@ -1,5 +1,6 @@
 package my.douitrack.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -279,10 +280,12 @@ fun PlanScreen(contentPadding: PaddingValues, itemDraft: TxnRow?, onDraftUsed: (
 @Composable
 private fun GoalsHero(goals: List<Goal>) {
     val saved = goals.sumOf { it.total }; val target = goals.sumOf { it.target }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.HeroGradient).padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brand.HeroGradient)
+        .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.25f), Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f), radius = 700f)).padding(22.dp)) {
         Text(tr("Saved toward goals", "Disimpan untuk matlamat"), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
         Text(rmShort(saved), style = Money.Hero.copy(fontSize = Money.Hero.fontSize * 0.8f), color = Color.White)
-        Text("of ${rmShort(target)} · ${(saved / target * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), style = Money.Small)
+        Text(tr("of ${rmShort(target)}", "daripada ${rmShort(target)}") + " · ${(saved / target * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), style = Money.Small)
         Spacer(Modifier.height(12.dp))
         BudgetBar(saved / target, onBrand = true)
     }
@@ -295,9 +298,7 @@ private fun GoalCard(g: Goal, onClick: () -> Unit, onAdd: () -> Unit) {
     SurfaceCard(onClick = onClick) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).background(v.color.copy(alpha = 0.14f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Icon(v.icon, null, tint = v.color, modifier = Modifier.size(22.dp))
-                }
+                GlyphTile(v.icon, v.color, size = 44.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(g.name, style = MaterialTheme.typography.titleMedium)
@@ -316,14 +317,19 @@ private fun GoalCard(g: Goal, onClick: () -> Unit, onAdd: () -> Unit) {
             }
             BudgetBar(g.fraction, progress = true, tint = v.color)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${rm(g.total)} saved", style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(rm(g.total), style = Money.Small, modifier = Modifier.weight(1f))
                 Text(rm(g.target), style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            g.perMonth?.let { pm ->
-                Text("Save ${rm(pm)} a month to make it on time.", style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth().background(LocalSemantic.current.warningContainer, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
+            if (!reached) Row(verticalAlignment = Alignment.CenterVertically) {
+                g.perMonth?.let { pm ->
+                    Text(tr("${rm(pm)} / month", "${rm(pm)} / bulan"), style = MaterialTheme.typography.labelLarge, color = v.color,
+                        modifier = Modifier.clip(CircleShape).background(v.color.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                androidx.compose.material3.FilledTonalButton(onClick = onAdd) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(tr("Add money", "Tambah duit"))
+                }
             }
-            if (!reached) TextButton(onClick = onAdd, modifier = Modifier.align(Alignment.End)) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Text(" Add money") }
         }
     }
 }
