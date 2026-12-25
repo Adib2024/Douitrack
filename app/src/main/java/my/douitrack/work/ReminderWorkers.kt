@@ -66,7 +66,9 @@ class EveningWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             ?: Graph.prefs.cachedSummary?.let { runCatching { JSONObject(it) }.getOrNull() }
         val total = json?.optDouble("todayTotal") ?: 0.0
         val count = json?.optJSONArray("recent")?.let { a -> (0 until a.length()).count { a.getJSONObject(it).optString("date") == today } } ?: 0
-        Reminders.evening(applicationContext, String.format(Locale.US, "RM %,.2f", total), count)
+        val summary = json?.let { runCatching { my.douitrack.ui.parseSummary(it) }.getOrNull() }
+        Reminders.evening(applicationContext, String.format(Locale.US, "RM %,.2f", total),
+            my.douitrack.notif.Coach.eveningText(summary, count, Graph.prefs.language == "ms"))
         return Result.success()
     }
 

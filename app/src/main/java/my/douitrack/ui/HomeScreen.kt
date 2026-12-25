@@ -266,7 +266,11 @@ private fun Hero(s: Summary, onOpenInsights: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(rm(kotlin.math.abs(s.left)), style = Money.Hero, color = Color.White)
+            // Counts up when Home opens, then glides to new values.
+            val target = kotlin.math.abs(s.left).toFloat()
+            val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(target) { shown.animateTo(target, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+            Text(rm(shown.value.toDouble()), style = Money.Hero, color = Color.White)
             Text(
                 if (over) tr("${rm(s.totalSpent)} of ${rmShort(s.totalBudget)}", "${rm(s.totalSpent)} daripada ${rmShort(s.totalBudget)}")
                 else tr("${rm(s.left / daysLeft)} a day · $daysLeft days left", "${rm(s.left / daysLeft)} sehari · $daysLeft hari lagi"),

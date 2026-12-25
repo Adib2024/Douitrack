@@ -74,6 +74,7 @@ object Graph {
         prefs.cachedSummary = text
         runCatching { my.douitrack.widget.BudgetWidget.update(app) }
         val json = JSONObject(text)
+        runCatching { my.douitrack.notif.Coach.check(app, my.douitrack.ui.parseSummary(json)) }
         json.optJSONArray("rules")?.let { arr ->
             val rules = (0 until arr.length()).map {
                 val o = arr.getJSONObject(it); RuleEntity(o.getString("keyword"), o.getString("category"))

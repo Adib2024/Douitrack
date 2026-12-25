@@ -35,7 +35,7 @@ class CategoryRules(rules: List<Rule>) {
             add(Categories.TOLL, "plus", "toll", "tng reload")
             add(Categories.PARKING, "parking", "flexi")
             add(Categories.SUBS, "claude", "anthropic", "google", "netflix", "spotify", "youtube")
-            add(Categories.BILLS, "unifi", "tm", "celcom", "maxis", "digi", "u mobile", "tnb", "air selangor")
+            add(Categories.BILLS, "unifi", "tm", "celcom", "maxis", "digi", "u mobile", "umob", "umobile", "tnb", "air selangor")
             add(Categories.SHOPPING, "shopee", "lazada", "tiktok shop", "uniqlo")
             add(Categories.MEDICAL, "klinik", "clinic", "pharmacy", "farmasi", "guardian", "watsons", "barber")
             add(Categories.CAR, "proton", "workshop", "tayar", "tyre", "insurans", "jpj")

@@ -48,6 +48,12 @@ class BudgetWidget : AppWidgetProvider() {
             val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             v.setOnClickPendingIntent(R.id.widget_root, open)
+            v.setOnClickPendingIntent(R.id.w_add, PendingIntent.getActivity(ctx, 1,
+                Intent(ctx, MainActivity::class.java).putExtra(my.douitrack.notif.Reminders.EXTRA_OPEN, "add")
+                    .putExtra(my.douitrack.notif.Reminders.EXTRA_METHOD, "Cash").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val bm = Graph.prefs.language == "ms"
+            fun tr(en: String, ms: String) = if (bm) ms else en
 
             val s = Graph.prefs.cachedSummary?.let { runCatching { parseSummary(JSONObject(it)) }.getOrNull() }
             if (s != null && s.totalBudget > 0) {
@@ -58,21 +64,32 @@ class BudgetWidget : AppWidgetProvider() {
                 val daily = if (leftMorning > 0) leftMorning / daysLeft else 0.0
                 val leftToday = daily - s.today
                 val stale = s.month != t.toString().take(7)
-                v.setTextViewText(R.id.w_today_label, if (leftToday < 0) "Over today by" else "Left today")
+                v.setTextViewText(R.id.w_today_label, if (leftToday < 0) tr("Over today by", "Terlebih hari ini") else tr("Left today", "Baki hari ini"))
                 v.setTextViewText(R.id.w_today, rm(kotlin.math.abs(leftToday)))
-                v.setTextViewText(R.id.w_month_label, if (s.left < 0) "Over this month" else "Left this month")
+                v.setTextViewText(R.id.w_month_label, if (s.left < 0) tr("Over this month", "Lebih bulan ini") else tr("Left this month", "Baki bulan ini"))
+                // Same status as the app's hero: on track / spending fast / over.
+                val pace = t.dayOfMonth.toDouble() / t.lengthOfMonth()
+                val spentFrac = s.totalSpent / s.totalBudget
+                val (status, color) = when {
+                    s.left < 0 -> tr("Over budget", "Lebih bajet") to 0xFFF87171.toInt()
+                    spentFrac > pace + 0.08 -> tr("Spending fast", "Belanja laju") to 0xFFFBBF24.toInt()
+                    else -> tr("On track", "Terkawal") to 0xFF5EEAD4.toInt()
+                }
+                v.setTextViewText(R.id.w_status, status)
+                v.setInt(R.id.w_dot, "setColorFilter", color)
                 v.setTextViewText(R.id.w_month, rmShort(kotlin.math.abs(s.left)))
                 v.setTextViewText(R.id.w_sub, when {
-                    stale -> "Open Douitrack to start the new month"
-                    s.today > 0 -> "Spent ${rm(s.today)} today · ≈ ${rm(daily)} a day"
-                    else -> "Nothing spent today · ≈ ${rm(daily)} a day"
+                    stale -> tr("Open Douitrack to start the new month", "Buka Douitrack untuk mula bulan baru")
+                    s.today > 0 -> tr("Spent ${rm(s.today)} today · ≈ ${rm(daily)} a day", "Belanja ${rm(s.today)} hari ini · ≈ ${rm(daily)} sehari")
+                    else -> tr("Nothing spent today · ≈ ${rm(daily)} a day", "Belum belanja hari ini · ≈ ${rm(daily)} sehari")
                 })
                 val frac = (s.totalSpent / s.totalBudget).coerceIn(0.0, 1.0)
                 val over = s.left < 0
                 v.setViewVisibility(R.id.w_bar, if (over) View.GONE else View.VISIBLE)
                 v.setViewVisibility(R.id.w_bar_over, if (over) View.VISIBLE else View.GONE)
                 v.setProgressBar(R.id.w_bar, 1000, (frac * 1000).toInt(), false)
-                v.setTextViewText(R.id.w_foot, "Spent ${rm(s.totalSpent)} of ${rmShort(s.totalBudget)} · $daysLeft day${if (daysLeft == 1) "" else "s"} left")
+                v.setTextViewText(R.id.w_foot, tr("Spent ${rm(s.totalSpent)} of ${rmShort(s.totalBudget)} · $daysLeft day${if (daysLeft == 1) "" else "s"} left",
+                    "Belanja ${rm(s.totalSpent)} daripada ${rmShort(s.totalBudget)} · $daysLeft hari lagi"))
             }
             mgr.updateAppWidget(ids, v)
         }

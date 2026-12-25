@@ -117,6 +117,16 @@ class Prefs(context: Context) {
         set(v) = plain.edit().putBoolean("apps_chosen", v).apply()
 
     /** "system" | "light" | "dark" */
+    /** Active coach nudges (budget 80% / 100%, a heavy day). */
+    var coach: Boolean
+        get() = plain.getBoolean("coach", true)
+        set(v) = plain.edit().putBoolean("coach", v).apply()
+
+    /** Coach nudges already sent ("2026-12:line:Makan:80"), so none repeats. */
+    var coachSent: Set<String>
+        get() = plain.getStringSet("coach_sent", emptySet())?.toSet() ?: emptySet()
+        set(v) = plain.edit().putStringSet("coach_sent", v.toSet()).apply()
+
     /** When a payment app's notification was last read (any result), to spot tracking that silently stopped. */
     var lastSourceNotif: Long
         get() = plain.getLong("last_source_notif", 0L)

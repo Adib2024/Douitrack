@@ -27,6 +27,7 @@ object Reminders {
     private const val ID_WEEKLY = 1005
     private const val ID_MONTHLY = 1006
     private const val ID_STALE = 1007
+    private const val ID_COACH = 1008
     const val EXTRA_MONTH = "month"          // "2026-11" for the report
 
     fun ensureChannel(ctx: Context) {
@@ -162,8 +163,10 @@ object Reminders {
         "MAE doesn't notify for Samsung Wallet QR payments. Tap to add the amount.", "QR",
     )
 
-    fun evening(ctx: Context, tracked: String, count: Int) = post(
-        ctx, ID_EVENING, "Today: $tracked tracked",
-        "$count payment${if (count == 1) "" else "s"} recorded. Paid anything by Samsung Wallet QR or cash? Tap to add.", "QR",
+    fun evening(ctx: Context, tracked: String, text: String) = post(
+        ctx, ID_EVENING, if (my.douitrack.Graph.prefs.language == "ms") "Hari ini: $tracked" else "Today: $tracked", text, "QR",
     )
+
+    /** Coach nudge — opens the app. */
+    fun coach(ctx: Context, title: String, text: String) = post(ctx, ID_COACH, title, text, null)
 }

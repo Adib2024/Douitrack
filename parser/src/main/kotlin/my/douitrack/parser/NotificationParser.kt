@@ -39,14 +39,16 @@ class NotificationParser(
         // Wallet/shopping apps advertise with amounts ("RM5 off!"); only confirmations are real.
         if (AD.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
         if (PROMO.containsMatchIn(lower) && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("promotion")
-        if (!refund && INCOMING.containsMatchIn(lower)) return incoming(n, src, raw, lower, money)
+        // "Your payment of RM135.70 was received" (telco / utility SMS) is a bill YOU paid, not money in.
+        val billPaid = BILL_PAID.containsMatchIn(lower)
+        if (!refund && !billPaid && INCOMING.containsMatchIn(lower)) return incoming(n, src, raw, lower, money)
         if (amount == 0.0) return ParseResult.Skipped("zero amount")
         // Phone wallet tap (Google Wallet): title is the card, text "MERCHANT MYR 29.20".
         val tap = if (CARD_NAME.containsMatchIn(n.title.orEmpty().lowercase(Locale.ROOT))) TAP.find(n.text.orEmpty().trim()) else null
         // Spending only counts when the notification says it happened ("paid", "spent", "successful"…);
         // a price in an advert or reminder ("Just RM6.50/month…") is not a payment.
         // Banks only send alerts; wallet and shopping apps also send adverts, so those need the confirmation.
-        if (!refund && tap == null && src.bank !in BANKS && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("not a payment confirmation")
+        if (!refund && tap == null && src.bank !in BANKS && !billPaid && !CONFIRMED.containsMatchIn(lower)) return ParseResult.Skipped("not a payment confirmation")
         if (src.bank == Bank.TNG && RELOAD.containsMatchIn(lower)) return ParseResult.Skipped("wallet reload")
         // Setel's "RM35.83 is temporarily on hold" is the fuel you pumped (its history shows that charge); the card's
         // own RM40 hold for it is paired with it on the server. Other apps' holds are not charges yet.
@@ -60,6 +62,7 @@ class NotificationParser(
             savings && src.bank == Bank.MAE -> "MAE Tabung"
             tap != null -> clean(tap.groupValues[1])
             TOLL.containsMatchIn(lower) && extractMerchant(raw, refund) == null -> "Toll"
+            billPaid -> n.title?.replace(Regex("^[^A-Za-z]+"), "")?.trim()?.takeIf { it.length >= 2 } ?: extractMerchant(raw, refund)
             else -> extractMerchant(raw, refund) ?: if (src.bank == Bank.SETEL) "Setel" else null
         }
 
@@ -183,6 +186,7 @@ class NotificationParser(
             return Money(m.groupValues[1], v)
         }
 
+        private val BILL_PAID = Regex("\\byour (?:bill )?payment of (?:rm|myr) ?[\\d,]+(?:\\.\\d{2})? (?:has been|was|is) (?:received|successful|updated)")
         private val REFUND = Regex("\\b(refund|refunded|reversal|reversed|dikembalikan|bayaran balik|pemulangan|cashback)\\b")
         private val INCOMING = Regex(
             "\\b(received|diterima|menerima|salary|gaji|credited|dikreditkan|incoming|deposited|masuk|sent you)\\b" +

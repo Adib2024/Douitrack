@@ -274,11 +274,13 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: (() -> Unit)? = null, 
             var evening by remember { mutableStateOf(Graph.prefs.eveningReminder) }
             var weekly by remember { mutableStateOf(Graph.prefs.weeklySummary) }
             var monthly by remember { mutableStateOf(Graph.prefs.monthlyReport) }
-            SimpleDialog("Reminders", onDismiss = { dialog = null }) {
-                SwitchRow("Samsung Wallet nudge", "After a QR payment MAE doesn't report", wallet) { wallet = it; Graph.prefs.walletReminder = it }
-                SwitchRow("Evening check-in", "9 pm: today's total and anything missed", evening) { evening = it; Graph.prefs.eveningReminder = it }
-                SwitchRow("Weekly summary", "Sunday 8 pm: your week at a glance", weekly) { weekly = it; Graph.prefs.weeklySummary = it }
-                SwitchRow("Monthly report", "1st of the month, 9 am: last month wrapped", monthly) { monthly = it; Graph.prefs.monthlyReport = it }
+            var coach by remember { mutableStateOf(Graph.prefs.coach) }
+            SimpleDialog(tr("Reminders", "Peringatan"), onDismiss = { dialog = null }) {
+                SwitchRow(tr("Money coach", "Jurulatih duit"), tr("Warns when a budget hits 80% / 100% or today runs high", "Amaran bila bajet capai 80% / 100% atau belanja hari ini tinggi"), coach) { coach = it; Graph.prefs.coach = it }
+                SwitchRow(tr("Samsung Wallet nudge", "Peringatan Samsung Wallet"), tr("After a QR payment MAE doesn't report", "Selepas bayaran QR yang MAE tak lapor"), wallet) { wallet = it; Graph.prefs.walletReminder = it }
+                SwitchRow(tr("Evening check-in", "Semakan malam"), tr("9 pm: today's total, what's left and a tip", "9 malam: jumlah hari ini, baki dan tip"), evening) { evening = it; Graph.prefs.eveningReminder = it }
+                SwitchRow(tr("Weekly summary", "Ringkasan mingguan"), tr("Sunday 8 pm: your week at a glance", "Ahad 8 malam: minggu anda"), weekly) { weekly = it; Graph.prefs.weeklySummary = it }
+                SwitchRow(tr("Monthly report", "Laporan bulanan"), tr("1st of the month, 9 am: last month wrapped", "1hb, 9 pagi: ringkasan bulan lepas"), monthly) { monthly = it; Graph.prefs.monthlyReport = it }
                 if (!my.douitrack.notif.Reminders.canPost(ctx)) TextButton(onClick = { openAppDetails(ctx) }) { Text("Notifications are off for Douitrack — allow them") }
             }
         }

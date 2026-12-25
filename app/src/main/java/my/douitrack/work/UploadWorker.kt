@@ -43,7 +43,8 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
         dao.pruneUploaded(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(90))
         // New payment → the home screen widget shows the new "left today" right away.
-        if (sent && my.douitrack.widget.BudgetWidget.hasWidgets(applicationContext)) runCatching { Graph.refreshSummary() }
+        // New payment → fresh numbers for the widget and the coach.
+        if (sent) runCatching { Graph.refreshSummary() }
         return Result.success()
     }
 

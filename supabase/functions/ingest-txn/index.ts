@@ -144,6 +144,28 @@ Deno.serve(async (req) => {
     merged.set(drop.id, keep.category);
   }
 
+  // Moving your own money (GXBank → MAE, MAE → BSN) sends two alerts: "transfer successful" out of one account
+  // and "funds received" into the other. Only the first is marked Transfer - own; pair the money-in with it so it
+  // doesn't count as income. Same amount, within an hour, either order.
+  const legs = rows.filter((r) => (r.category === "Income" || r.category === "Transfer - own") && r.amount > 0);
+  if (legs.length) {
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const { data: recent } = await db.from("txns").select("id, amount, category, created_at")
+      .eq("user_id", uid).in("category", ["Income", "Transfer - own"]).gte("created_at", since)
+      .in("amount", [...new Set(legs.map((r) => r.amount))]);
+    const used = new Set<string>();
+    for (const r of legs) {
+      const want = r.category === "Income" ? "Transfer - own" : "Income";
+      const other = (recent ?? []).find((o: any) => o.id !== r.id && !used.has(o.id) && o.category === want &&
+        Math.abs(Number(o.amount) - r.amount) < 0.005);
+      if (!other) continue;
+      used.add(other.id); used.add(r.id);
+      const incomeId = r.category === "Income" ? r.id : other.id;
+      await db.from("txns").update({ category: "Transfer - own" }).eq("user_id", uid).eq("id", incomeId);
+      if (r.category === "Income") r.category = "Transfer - own";
+    }
+  }
+
   // Money in from someone who owes you for a split bill → mark them paid; it's a repayment, not income.
   const incomes = rows.filter((x) => x.category === "Income");
   let open: any[] = [];

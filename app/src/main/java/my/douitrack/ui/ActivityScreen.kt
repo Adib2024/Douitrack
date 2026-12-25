@@ -222,13 +222,13 @@ fun ActivityScreen(
                 }
                 else -> shown.groupBy { it.date }.forEach { (date, dayRows) ->
                     item(key = "h-$date") {
-                        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)) {
+                        Row(Modifier.animateItem().fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)) {
                             Text(dayLabel(date), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             Text(rm(dayRows.filter { it.counted }.sumOf { it.amount }), style = Money.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     item(key = "d-$date") {
-                        SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
+                        SurfaceCard(Modifier.animateItem().padding(horizontal = 16.dp)) {
                             dayRows.forEachIndexed { i, t ->
                                 TxnListItem(t, onClick = { if (!t.pending) onOpenTxn(t) })
                                 if (i < dayRows.lastIndex) HorizontalDivider(Modifier.padding(start = 70.dp), color = sem.hairline)

@@ -141,7 +141,10 @@ object AppModel {
     val themeMode = MutableStateFlow(Graph.prefs.themeMode)
     fun setTheme(mode: String) { Graph.prefs.themeMode = mode; themeMode.value = mode }
     val language = MutableStateFlow(Graph.prefs.language)
-    fun setLanguage(l: String) { Graph.prefs.language = l; language.value = l; Lang.current = l }
+    fun setLanguage(l: String) {
+        Graph.prefs.language = l; language.value = l; Lang.current = l
+        runCatching { my.douitrack.widget.BudgetWidget.update(Graph.app) }
+    }
 
     /** Wake the server and fill caches in parallel as the app opens, so tabs show fresh data quickly. */
     fun prewarm(scope: kotlinx.coroutines.CoroutineScope) {
